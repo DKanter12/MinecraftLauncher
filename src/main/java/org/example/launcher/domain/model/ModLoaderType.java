@@ -15,7 +15,8 @@ public enum ModLoaderType {
     FABRIC("Fabric"),
     FORGE("Forge"),
     NEOFORGE("NeoForge"),
-    QUILT("Quilt");
+    QUILT("Quilt"),
+    MODRINTH("Modrinth");
 
     private final String displayName;
 

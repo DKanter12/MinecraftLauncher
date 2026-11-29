@@ -392,6 +392,7 @@ public class NewInstanceDialog extends Stage {
             case FORGE -> "forge";
             case NEOFORGE -> "neoforge";
             case QUILT -> "quilt";
+            case MODRINTH -> "modrinth";
         };
         var url = NewInstanceDialog.class.getResource(
                 "/icons/loader/" + name + ".png");

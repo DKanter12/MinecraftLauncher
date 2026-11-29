@@ -1618,6 +1618,7 @@ public class MainView {
             case FORGE -> "forge";
             case NEOFORGE -> "neoforge";
             case QUILT -> "quilt";
+            case MODRINTH -> "modrinth";
         };
         var url = MainView.class.getResource(
                 "/icons/loader/" + name + ".png");
@@ -1678,6 +1679,7 @@ public class MainView {
             case FORGE -> "accent-forge";
             case NEOFORGE -> "accent-neoforge";
             case QUILT -> "accent-quilt";
+            case MODRINTH -> "accent-modrinth";
         };
     }
 
@@ -1692,6 +1694,7 @@ public class MainView {
             case FORGE -> "Fo";
             case NEOFORGE -> "N";
             case QUILT -> "Q";
+            case MODRINTH -> "Md";
         };
     }
 

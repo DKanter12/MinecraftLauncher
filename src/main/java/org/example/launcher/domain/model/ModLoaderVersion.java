@@ -60,6 +60,7 @@ public record ModLoaderVersion(
             case QUILT -> "quilt-loader-" + loaderVersion + "-" + minecraftVersion;
             case FORGE -> minecraftVersion + "-forge-" + loaderVersion;
             case NEOFORGE -> "neoforge-" + loaderVersion;
+            case MODRINTH -> "modrinth-" + loaderVersion + "-" + minecraftVersion;
         };
     }
 

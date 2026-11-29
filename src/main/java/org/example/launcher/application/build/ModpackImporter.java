@@ -214,6 +214,7 @@ public class ModpackImporter {
             case FORGE -> "forge";
             case NEOFORGE -> "neoforge";
             case QUILT -> "quilt-loader";
+            case MODRINTH -> "modrinth";
         };
     }
 

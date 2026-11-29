@@ -89,6 +89,11 @@ public final class ModLoaderRegistry {
                         fileDownloader, javaFinder,
                         merger, installationService));
 
+        // Modrinth: провайдер версий и установщик модов через API Modrinth
+        registry.register(ModLoaderType.MODRINTH,
+                new ModrinthVersionProvider(),
+                new ModrinthModInstaller());
+
         return registry;
     }
 }
