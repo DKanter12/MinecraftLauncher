@@ -49,9 +49,13 @@ $env:JAVA_HOME = "C:\Program Files\Java\jdk-17"
 
    Готовый ZIP: `build\updates\launcher-<version>.zip`; задача печатает
    его SHA-256 и размер.
-3. Скопируйте ZIP в `updates\launcher-<version>.zip`.
+3. Скопируйте ZIP в `updates\` под **новым уникальным именем**, например
+   `updates\launcher-1.1-r2.zip` (добавляйте `-r2`, `-r3`, … при каждой
+   пересборке). Не перезаписывайте уже опубликованный файл: GitHub отдаёт
+   raw-файлы через кеш и некоторое время может возвращать старую версию по
+   тому же пути.
 4. В `launcher-version.json` укажите URL вида
-   `https://raw.githubusercontent.com/DKanter12/MinecraftLauncher/refs/heads/main/updates/launcher-<version>.zip`,
+   `https://raw.githubusercontent.com/DKanter12/MinecraftLauncher/refs/heads/main/updates/launcher-1.1-r2.zip`,
    а также `package.sha256` и `package.size` из вывода задачи.
 5. Закоммитьте и запушьте `launcher-version.json` и ZIP.
 
