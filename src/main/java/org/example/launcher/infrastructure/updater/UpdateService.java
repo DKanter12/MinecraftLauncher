@@ -91,6 +91,50 @@ public class UpdateService {
     }
 
     /**
+     * Скачивает пакет и сразу готовит его к установке — один вызов для
+     * автоматического обновления при запуске.
+     *
+     * @return каталог подготовки
+     */
+    public Path downloadAndStage(LauncherUpdate update,
+                                 UrlFetcher.ProgressListener progress)
+            throws IOException {
+        Path packageFile = download(update, progress);
+        try {
+            return stage(packageFile, update);
+        } catch (IOException | RuntimeException e) {
+            try {
+                Files.deleteIfExists(packageFile);
+            } catch (IOException ignored) {
+                // исходная ошибка важнее
+            }
+            throw e;
+        }
+    }
+
+    /**
+     * Применяет уже подготовленное обновление: запускает отдельный
+     * обновляльщик и возвращает путь к нему. Вызывающая сторона обязана
+     * сразу завершить лаунчер, чтобы освободить собственные файлы.
+     *
+     * @return путь скрипта обновляльщика либо пусто, если подготовленного
+     *         обновления нет или раскладка приложения не распознана
+     *         (запуск из IDE/Gradle — тогда файлы копируются вручную)
+     */
+    public Optional<Path> applyStaged() throws IOException {
+        Optional<LauncherUpdateManager.PendingUpdate> staged = stagedUpdate();
+        if (staged.isEmpty()) {
+            return Optional.empty();
+        }
+        // Версия берётся из подготовленного обновления, а не из манифеста:
+        // если подготовлена более новая версия, чем опубликованная, в
+        // version.txt должна попасть именно она.
+        return new LauncherRestartManager().restartWithUpdate(
+                this, staged.get().stageDir(), staged.get().version(),
+                ProcessHandle.current().pid());
+    }
+
+    /**
      * Распаковывает проверенный пакет в {@code updates/{version}/}
      * и помечает его как ожидающий.
      *

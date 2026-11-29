@@ -23,7 +23,6 @@ import javafx.stage.Stage;
 import javafx.stage.StageStyle;
 
 import org.example.launcher.infrastructure.updater.AppVersion;
-import org.example.launcher.infrastructure.updater.LauncherRestartManager;
 import org.example.launcher.infrastructure.updater.LauncherUpdate;
 import org.example.launcher.infrastructure.updater.LauncherUpdateManager;
 import org.example.launcher.infrastructure.updater.UpdateService;
@@ -53,11 +52,19 @@ public class LauncherUpdateWindow extends Stage {
     private final ProgressBar progressBar = new ProgressBar(0);
 
     private boolean downloading;
+    private String initialError;
 
     public LauncherUpdateWindow(Stage owner, UpdateService service,
                                 UpdateService.CheckResult result) {
+        this(owner, service, result, null);
+    }
+
+    public LauncherUpdateWindow(Stage owner, UpdateService service,
+                                UpdateService.CheckResult result,
+                                String initialError) {
         this.service = service;
         this.result = result;
+        this.initialError = initialError;
 
         // Прозрачное окно поверх владельца: фон рисует сама сцена
         // (размытый снапшот + затемнение), как в NewInstanceDialog.
@@ -197,6 +204,11 @@ public class LauncherUpdateWindow extends Stage {
             primaryButton.setText(Lang.tr("update.download"));
             primaryButton.setOnAction(e -> onDownload());
         }
+        if (initialError != null) {
+            statusLabel.getStyleClass().add("update-status-error");
+            statusLabel.setText(initialError);
+            initialError = null;
+        }
     }
 
     private void setBusy(boolean busy) {
@@ -271,10 +283,7 @@ public class LauncherUpdateWindow extends Stage {
             return;
         }
         try {
-            Optional<Path> updater = new LauncherRestartManager()
-                    .restartWithUpdate(service, staged.get().stageDir(),
-                            update.version(), ProcessHandle.current().pid());
-            if (updater.isEmpty()) {
+            if (service.applyStaged().isEmpty()) {
                 statusLabel.setText(Lang.tr("update.manual",
                         staged.get().stageDir()));
                 primaryButton.setDisable(true);
@@ -288,7 +297,7 @@ public class LauncherUpdateWindow extends Stage {
     }
 
     /** Понятное сообщение вместо технического текста HTTP-ошибки. */
-    private static String friendlyError(Throwable error) {
+    static String friendlyError(Throwable error) {
         String message = error.getMessage() != null
                 ? error.getMessage() : error.toString();
         if (message.contains("HTTP 404")) {
@@ -303,7 +312,7 @@ public class LauncherUpdateWindow extends Stage {
     private static final long BYTES_PER_KB = 1024L;
     private static final long BYTES_PER_MB = BYTES_PER_KB * 1024L;
 
-    private static String formatBytes(long bytes) {
+    static String formatBytes(long bytes) {
         if (bytes < BYTES_PER_KB) {
             return bytes + " B";
         }
@@ -317,10 +326,25 @@ public class LauncherUpdateWindow extends Stage {
     /** Показывает диалог для доступного или подготовленного обновления. */
     public static void show(Stage owner, UpdateService service,
                             UpdateService.CheckResult result) {
+        show(owner, service, result, null);
+    }
+
+    /**
+     * Показывает диалог с уже случившейся ошибкой автоматического
+     * обновления — пользователь может повторить вручную.
+     */
+    public static void showError(Stage owner, UpdateService service,
+                                 UpdateService.CheckResult result,
+                                 String error) {
+        show(owner, service, result, error);
+    }
+
+    private static void show(Stage owner, UpdateService service,
+                             UpdateService.CheckResult result, String error) {
         if (result.status() != UpdateService.Status.AVAILABLE
                 && result.status() != UpdateService.Status.STAGED) {
             return;
         }
-        new LauncherUpdateWindow(owner, service, result).showAndWait();
+        new LauncherUpdateWindow(owner, service, result, error).showAndWait();
     }
 }

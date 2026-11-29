@@ -112,6 +112,7 @@ import org.example.launcher.core.LauncherContext;
 import org.example.launcher.infrastructure.loaders.ModdedVersionService;
 import org.example.launcher.infrastructure.updater.AppVersion;
 import org.example.launcher.infrastructure.updater.LauncherUpdate;
+import org.example.launcher.infrastructure.updater.UpdateApplier;
 import org.example.launcher.infrastructure.updater.UpdateService;
 import org.example.launcher.i18n.Lang;
 import org.example.launcher.domain.model.VersionType;
@@ -208,6 +209,8 @@ public class MainView {
     private Label footerVersionLabel;
     private Label currentVersionLabel;
     private Label updateStatusLabel;
+    /** Идёт автоматическая установка обновления (скачивание/применение). */
+    private volatile boolean automaticUpdateRunning;
     private TextField buildsGitField;
     private Label buildsStatusLabel;
     private ComboBox<DistributionSources.BuildsSource> buildsModeCombo;
@@ -2358,6 +2361,10 @@ public class MainView {
 
     /** Ручная проверка обновлений из настроек. */
     private void onCheckUpdatesNow() {
+        if (automaticUpdateRunning) {
+            updateStatusLabel.setText(Lang.tr("update.busy"));
+            return;
+        }
         updateStatusLabel.setText(Lang.tr("settings.checking"));
         FxTasks.run("update-check-manual", () -> {
             UpdateService.CheckResult result = checkForUpdates();
@@ -3489,34 +3496,143 @@ public class MainView {
 
     /**
      * При каждом запуске (с интернетом): спрашивает главную ветку о новой
-     * версии лаунчера. Молчит, если актуально или офлайн; диалог
-     * открывается, когда обновление доступно или подготовлено.
+     * версии лаунчера и, если она есть, сам скачивает и устанавливает её —
+     * лаунчер перезапускается уже обновлённым. Окно обновления показывается
+     * только когда автоматическая установка невозможна (запуск из IDE/Gradle)
+     * или завершилась ошибкой.
      */
     private void checkForUpdatesOnStartup() {
         FxTasks.run("update-check", () -> {
             try {
-                UpdateService.CheckResult result = checkForUpdates();
-                Platform.runLater(() -> {
-                    switch (result.status()) {
-                        case AVAILABLE, STAGED -> {
-                            statusLabel.setText(result.detail());
-                            UpdateService service = updateService();
-                            if (service != null) {
-                                LauncherUpdateWindow.show((Stage) root.getScene()
-                                        .getWindow(), service, result);
-                            }
-                        }
-                        case FAILED -> statusLabel.setText(Lang.tr(
-                                "update.check.failed", result.detail()));
-                        default -> {
-                            // актуально или офлайн — молчим
-                        }
+                UpdateService service = updateService();
+                if (service == null) {
+                    return;
+                }
+                UpdateService.CheckResult result = service.check();
+                switch (result.status()) {
+                    case AVAILABLE -> autoInstallUpdate(service, result);
+                    case STAGED -> autoApplyUpdate(service, result);
+                    case FAILED -> Platform.runLater(() -> statusLabel.setText(
+                            Lang.tr("update.check.failed", result.detail())));
+                    default -> {
+                        // актуально или офлайн — молчим
                     }
-                });
+                }
             } catch (RuntimeException ignored) {
                 // проверки обновлений не должны ломать старт
             }
         });
+    }
+
+    /** Скачивает обновление, готовит его и сразу применяет. */
+    private void autoInstallUpdate(UpdateService service,
+                                   UpdateService.CheckResult result) {
+        LauncherUpdate update = result.update();
+        if (update == null) {
+            return;
+        }
+        if (!UpdateApplier.canApplyInPlace()) {
+            // Запуск из IDE/Gradle: автоматическая замена файлов невозможна,
+            // остаётся ручной сценарий с окном обновления.
+            Platform.runLater(() -> showUpdateWindow(service, result, null));
+            return;
+        }
+        automaticUpdateRunning = true;
+        Platform.runLater(() -> statusLabel.setText(
+                Lang.tr("update.downloading", update.version())));
+        int[] lastPercent = {Integer.MIN_VALUE};
+        try {
+            service.downloadAndStage(update, (downloaded, total) -> {
+                int percent = total > 0
+                        ? (int) Math.min(100, downloaded * 100 / total) : -1;
+                if (percent == lastPercent[0]) {
+                    return;
+                }
+                lastPercent[0] = percent;
+                Platform.runLater(() -> statusLabel.setText(progressText(
+                        update, downloaded, total)));
+            });
+            Platform.runLater(() -> {
+                statusLabel.setText(Lang.tr("update.applying", update.version()));
+                applyStagedUpdate(service, update);
+            });
+        } catch (IOException | RuntimeException e) {
+            automaticUpdateRunning = false;
+            String message = Lang.tr("update.failed",
+                    LauncherUpdateWindow.friendlyError(e));
+            Platform.runLater(() -> {
+                statusLabel.setText(message);
+                showUpdateWindow(service, result, message);
+            });
+        }
+    }
+
+    /** Применяет обновление, скачанное в этом или прошлом запуске. */
+    private void autoApplyUpdate(UpdateService service,
+                                 UpdateService.CheckResult result) {
+        LauncherUpdate update = result.update();
+        if (update == null) {
+            return;
+        }
+        if (!UpdateApplier.canApplyInPlace()) {
+            Platform.runLater(() -> showUpdateWindow(service, result, null));
+            return;
+        }
+        automaticUpdateRunning = true;
+        Platform.runLater(() -> {
+            statusLabel.setText(Lang.tr("update.applying", update.version()));
+            applyStagedUpdate(service, update);
+        });
+    }
+
+    /**
+     * Запускает обновляльщик и завершает лаунчер, чтобы тот заменил свои
+     * файлы. Если раскладка не распознана, показывает окно с ручным
+     * сценарием.
+     */
+    private void applyStagedUpdate(UpdateService service, LauncherUpdate update) {
+        try {
+            if (service.applyStaged().isPresent()) {
+                Platform.exit();
+                return;
+            }
+            automaticUpdateRunning = false;
+            showUpdateWindow(service, new UpdateService.CheckResult(
+                    UpdateService.Status.STAGED, update,
+                    Lang.tr("update.staged", update.version())), null);
+        } catch (IOException | RuntimeException e) {
+            automaticUpdateRunning = false;
+            String message = Lang.tr("update.startfailed",
+                    e.getMessage() != null ? e.getMessage() : e.toString());
+            statusLabel.setText(message);
+            showUpdateWindow(service, new UpdateService.CheckResult(
+                    UpdateService.Status.STAGED, update,
+                    Lang.tr("update.staged", update.version())), message);
+        }
+    }
+
+    private void showUpdateWindow(UpdateService service,
+                                  UpdateService.CheckResult result,
+                                  String error) {
+        if (root.getScene() == null || root.getScene().getWindow() == null) {
+            return;
+        }
+        Stage owner = (Stage) root.getScene().getWindow();
+        if (error == null) {
+            LauncherUpdateWindow.show(owner, service, result);
+        } else {
+            LauncherUpdateWindow.showError(owner, service, result, error);
+        }
+    }
+
+    private static String progressText(LauncherUpdate update, long downloaded,
+                                       long total) {
+        String done = LauncherUpdateWindow.formatBytes(downloaded);
+        if (total > 0) {
+            return Lang.tr("update.progress", update.version(), done,
+                    LauncherUpdateWindow.formatBytes(total));
+        }
+        return Lang.tr("update.downloading", update.version() + " " + done);
     }
 
     private void startElyByRefreshTimer() {

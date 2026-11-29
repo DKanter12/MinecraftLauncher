@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -105,6 +106,27 @@ class UpdateServiceTest {
         assertTrue(staged.isPresent());
         assertEquals("9.9.9", staged.get().version());
         assertEquals(stageDir, staged.get().stageDir());
+    }
+
+    @Test
+    void downloadAndStageInOneCall() throws IOException {
+        Map<String, String> entries = new LinkedHashMap<>();
+        entries.put("app/launcher.jar", "jar-bytes");
+        Path zip = writeZip(entries);
+        writeManifest("9.9.9", zip.toUri().toString(), sha256(zip),
+                Files.size(zip));
+        LauncherUpdate update = service.check().update();
+
+        Path stageDir = service.downloadAndStage(update, null);
+
+        assertEquals("jar-bytes",
+                Files.readString(stageDir.resolve("app/launcher.jar")));
+        assertTrue(service.stagedUpdate().isPresent());
+    }
+
+    @Test
+    void applyStagedWithoutPendingReturnsEmpty() throws IOException {
+        assertTrue(service.applyStaged().isEmpty());
     }
 
     @Test
@@ -257,6 +279,71 @@ class UpdateApplierTest {
         assertTrue(script.contains("app.jar"));
         // other staged versions are cleared, this stage survives
         assertTrue(Files.isDirectory(stage));
+    }
+
+    @Test
+    void updaterActuallyInstallsStagedFiles() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue(
+                System.getProperty("os.name").toLowerCase()
+                        .contains("win"),
+                "update.bat is Windows-only");
+
+        Path storage = tempDir.resolve("storage");
+        Path stage = storage.resolve("updates").resolve("9.9.9");
+        Files.createDirectories(stage.resolve("app"));
+        Files.writeString(stage.resolve("app").resolve("new.jar"), "new");
+        Files.writeString(stage.resolve("version.txt"), "9.9.9");
+
+        Path appHome = tempDir.resolve("MDD");
+        Files.createDirectories(appHome.resolve("app"));
+        Files.writeString(appHome.resolve("app").resolve("old.jar"), "old");
+        Files.writeString(appHome.resolve("version.txt"), "1.0");
+
+        UpdateService service = new UpdateService(
+                new UrlFetcher(), "file:///none", storage);
+        UpdateApplier.ApplyPlan plan = new UpdateApplier.ApplyPlan(
+                stage, appHome, "9.9.9",
+                java.util.List.of("cmd", "/c", "exit"));
+
+        Path updater = UpdateApplier.writeUpdater(service, plan);
+        // Несуществующий PID: скрипт не ждёт завершения лаунчера.
+        Process process = new ProcessBuilder(
+                "cmd", "/c", updater.toString(), "999999")
+                .directory(updater.getParent().toFile())
+                .redirectErrorStream(true)
+                .start();
+        assertTrue(process.waitFor(30, java.util.concurrent.TimeUnit.SECONDS),
+                "updater did not finish");
+
+        try {
+            assertEquals("new", Files.readString(
+                    appHome.resolve("app").resolve("new.jar")));
+            assertEquals("9.9.9", Files.readString(
+                    appHome.resolve("version.txt")).trim());
+            assertFalse(Files.exists(stage), "stage is removed after install");
+            assertFalse(Files.exists(storage.resolve("updates")
+                    .resolve("pending.json")), "pending marker is cleared");
+        } finally {
+            // Запущенный скриптом процесс ещё мгновение держит рабочий
+            // каталог, поэтому даём ему выйти перед очисткой @TempDir.
+            deleteEventually(tempDir);
+        }
+    }
+
+    private static void deleteEventually(Path root)
+            throws InterruptedException {
+        long deadline = System.nanoTime()
+                + java.util.concurrent.TimeUnit.SECONDS.toNanos(10);
+        while (Files.exists(root) && System.nanoTime() < deadline) {
+            try (var stream = Files.walk(root)) {
+                for (Path path : stream.sorted(Comparator.reverseOrder())
+                        .toList()) {
+                    Files.deleteIfExists(path);
+                }
+            } catch (IOException ignored) {
+                Thread.sleep(50);
+            }
+        }
     }
 }
 

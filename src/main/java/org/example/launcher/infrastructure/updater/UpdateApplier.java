@@ -33,6 +33,17 @@ public final class UpdateApplier {
     }
 
     /**
+     * Можно ли обновлять запущенную копию на месте: домашний каталог
+     * приложения распознан и есть команда его перезапуска. Для запусков
+     * из IDE/Gradle это false — там автоматическое применение не работает.
+     */
+    public static boolean canApplyInPlace() {
+        Path appHome = AppVersion.appHome();
+        return appHome != null && Files.isDirectory(appHome)
+                && restartCommand(appHome).isPresent();
+    }
+
+    /**
      * Строит план применения для подготовленного обновления, или пусто, если
      * раскладка приложения не распознана (запуск из классов Gradle при разработке,
      * неизвестная упаковка) — тогда пользователь копирует подготовленные
@@ -58,7 +69,10 @@ public final class UpdateApplier {
     public static Path writeUpdater(UpdateService service, ApplyPlan plan)
             throws IOException {
         Path updatesDir = plan.stageDir().getParent();
-        StringBuilder startLine = new StringBuilder("start \"\"");
+        // Перезапускаем лаунчер в его домашнем каталоге, а не в updates/,
+        // откуда запускается сам скрипт.
+        StringBuilder startLine = new StringBuilder("start \"\" /D \"")
+                .append(plan.appHome()).append('"');
         for (String arg : plan.restartCommand()) {
             startLine.append(' ');
             startLine.append(arg.contains(" ") ? "\"" + arg + "\"" : arg);
