@@ -107,12 +107,23 @@ public class LauncherUpdateManager {
             String version = pending.get("version").getAsString();
             Path stageDir = storageRoot.resolve(UpdateService.UPDATES_DIR)
                     .resolve(LauncherUpdateInstaller.sanitizeVersion(version));
-            if (!Files.isDirectory(stageDir)) {
+            // Пустой или недокачанный каталог (остался от прерванной
+            // попытки) — не готовое обновление: иначе он навсегда
+            // блокировал бы новую загрузку и показывал ручной сценарий.
+            if (!Files.isDirectory(stageDir) || !hasFiles(stageDir)) {
                 return Optional.empty();
             }
             return Optional.of(new PendingUpdate(version, stageDir));
         } catch (IOException | RuntimeException e) {
             return Optional.empty();
+        }
+    }
+
+    private static boolean hasFiles(Path dir) {
+        try (var stream = Files.walk(dir)) {
+            return stream.anyMatch(Files::isRegularFile);
+        } catch (IOException e) {
+            return false;
         }
     }
 }

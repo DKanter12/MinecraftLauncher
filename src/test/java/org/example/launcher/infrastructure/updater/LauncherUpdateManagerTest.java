@@ -76,6 +76,26 @@ class LauncherUpdateManagerTest {
     }
 
     @Test
+    @DisplayName("staged update without files is ignored")
+    void ignoresIncompleteStaged(@TempDir Path dir) throws IOException {
+        Path manifest = dir.resolve("manifest.json");
+        Path storage = dir.resolve("storage");
+        Path updates = Files.createDirectories(storage.resolve("updates"));
+        Files.createDirectories(updates.resolve("9.9.9"));
+        Files.writeString(updates.resolve("pending.json"),
+                "{\"version\":\"9.9.9\"}");
+        Files.writeString(manifest, manifest("9.9.9"));
+
+        LauncherUpdateManager manager = manager(manifest, storage);
+
+        assertTrue(manager.stagedUpdate().isEmpty(),
+                "empty stage must not look like a ready update");
+        assertEquals(UpdateService.Status.AVAILABLE,
+                manager.checkForUpdates().status(),
+                "a fresh download must still be offered");
+    }
+
+    @Test
     @DisplayName("restart without a plan means manual copy")
     void restartManual(@TempDir Path dir) throws IOException {
         var restart = new LauncherRestartManager();

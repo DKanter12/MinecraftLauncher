@@ -3573,8 +3573,15 @@ public class MainView {
         if (update == null) {
             return;
         }
-        Path stageDir = service.stagedUpdate()
-                .map(pending -> pending.stageDir()).orElse(null);
+        Optional<Path> staged = service.stagedUpdate()
+                .map(pending -> pending.stageDir());
+        if (staged.isEmpty()) {
+            // Подготовка пропала или недокачалась — качаем заново,
+            // а не показываем ручной сценарий.
+            autoInstallUpdate(service, result);
+            return;
+        }
+        Path stageDir = staged.get();
         automaticUpdateRunning = true;
         Platform.runLater(() -> {
             statusLabel.setText(Lang.tr("update.applying", update.version()));
