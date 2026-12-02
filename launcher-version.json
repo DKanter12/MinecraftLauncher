@@ -1,9 +1,9 @@
 {
-  "version": "1.4",
-  "notes": "Автообновление теперь работает и при запуске из IDE: лаунчер сам скачивает обновление, устанавливает его в портативную копию и перезапускается уже на новой версии — без ручного копирования файлов.",
+  "version": "1.5",
+  "notes": "Исправлено поле поиска инстансов: значок лупы больше не наезжает на текст. Автообновление при запуске из IDE продолжает работать без ручного копирования файлов.",
   "package": {
-    "url": "https://raw.githubusercontent.com/DKanter12/MinecraftLauncher/refs/heads/main/updates/launcher-1.4-r2.zip",
-    "sha256": "a045aadaaf9ac0afb6303fd7403036b2d793b64712de43a839a4de67b4325112",
-    "size": 9233896
+    "url": "https://raw.githubusercontent.com/DKanter12/MinecraftLauncher/refs/heads/main/updates/launcher-1.5.zip",
+    "sha256": "972fb139d58fd5c43c0c3882fd1b97972450bc6eaf4a16547670b7c815922285",
+    "size": 9233994
   }
 }

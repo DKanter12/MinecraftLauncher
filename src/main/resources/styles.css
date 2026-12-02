@@ -1003,6 +1003,12 @@
     -fx-border-color: #10C58B;
 }
 
+/* Поле с иконками внутри (поиск инстансов): текст не должен
+   залезать под лупу слева и крестик очистки справа. */
+.search-wrap .search-field {
+    -fx-padding: 8 32 8 34;
+}
+
 .password-field {
     -fx-background-color: #15191F;
     -fx-text-fill: #F0F3F6;

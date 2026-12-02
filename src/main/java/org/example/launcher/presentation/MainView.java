@@ -902,7 +902,7 @@ public class MainView {
         instanceSearchField = new TextField();
         instanceSearchField.setPromptText(Lang.tr("search.instances"));
         instanceSearchField.getStyleClass().add("search-field");
-        instanceSearchField.setPadding(new Insets(8, 30, 8, 34));
+        instanceSearchField.setPadding(new Insets(8, 32, 8, 34));
         instanceSearchField.setMaxWidth(Double.MAX_VALUE);
         instanceSearchField.textProperty().addListener((obs, old, val) -> {
             instanceSearchText = val == null ? "" : val.trim().toLowerCase();
