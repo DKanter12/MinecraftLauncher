@@ -145,7 +145,7 @@ tasks.register("desktopPackage") {
             commandLine(jpackage.absolutePath,
                 "--type", "app-image",
                 "--name", "MDD",
-                "--app-version", "1.3.0",
+                "--app-version", "1.4.0",
                 "--vendor", "MDD",
                 "--icon", layout.projectDirectory.file("mdd.ico").asFile.absolutePath,
                 "--input", libDir.absolutePath,

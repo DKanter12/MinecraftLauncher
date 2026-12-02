@@ -42,3 +42,7 @@ bin/
 .DS_Store
 ### Runtime session logs ###
 run_log*.txt
+
+### Портативная копия лаунчера (устанавливается автоматически) ###
+/app/
+/version.txt

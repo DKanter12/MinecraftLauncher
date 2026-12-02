@@ -112,7 +112,7 @@ import org.example.launcher.core.LauncherContext;
 import org.example.launcher.infrastructure.loaders.ModdedVersionService;
 import org.example.launcher.infrastructure.updater.AppVersion;
 import org.example.launcher.infrastructure.updater.LauncherUpdate;
-import org.example.launcher.infrastructure.updater.UpdateApplier;
+import org.example.launcher.infrastructure.updater.PortableUpdateInstaller;
 import org.example.launcher.infrastructure.updater.UpdateService;
 import org.example.launcher.i18n.Lang;
 import org.example.launcher.domain.model.VersionType;
@@ -143,8 +143,6 @@ import org.example.launcher.domain.model.VersionType;
 public class MainView {
 
     private static final Logger LOG = Logger.getLogger(MainView.class.getName());
-
-    private static final String APP_VERSION = AppVersion.BUILT_IN;
 
     private final VersionService versionService;
     private final JavaFinder javaFinder;
@@ -887,7 +885,7 @@ public class MainView {
         statusLabel.getStyleClass().add("status-label");
         HBox.setHgrow(statusLabel, Priority.ALWAYS);
 
-        footerVersionLabel = new Label(Lang.tr("footer.version", APP_VERSION));
+        footerVersionLabel = new Label(Lang.tr("footer.version", AppVersion.current()));
         footerVersionLabel.getStyleClass().add("footer-version");
 
         HBox footer = new HBox(12, statusLabel, footerVersionLabel);
@@ -2091,7 +2089,7 @@ public class MainView {
 
         Label aboutTitle = new Label(Lang.tr("settings.about"));
         aboutTitle.getStyleClass().add("section-title");
-        Label about = new Label(Lang.tr("settings.about.text", APP_VERSION));
+        Label about = new Label(Lang.tr("settings.about.text", AppVersion.current()));
         about.getStyleClass().add("settings-value");
         about.setWrapText(true);
         VBox aboutBox = new VBox(6, aboutTitle, about);
@@ -3534,30 +3532,28 @@ public class MainView {
         if (update == null) {
             return;
         }
-        if (!UpdateApplier.canApplyInPlace()) {
-            // Запуск из IDE/Gradle: автоматическая замена файлов невозможна,
-            // остаётся ручной сценарий с окном обновления.
-            Platform.runLater(() -> showUpdateWindow(service, result, null));
-            return;
-        }
         automaticUpdateRunning = true;
         Platform.runLater(() -> statusLabel.setText(
                 Lang.tr("update.downloading", update.version())));
         int[] lastPercent = {Integer.MIN_VALUE};
         try {
-            service.downloadAndStage(update, (downloaded, total) -> {
-                int percent = total > 0
-                        ? (int) Math.min(100, downloaded * 100 / total) : -1;
-                if (percent == lastPercent[0]) {
-                    return;
-                }
-                lastPercent[0] = percent;
-                Platform.runLater(() -> statusLabel.setText(progressText(
-                        update, downloaded, total)));
-            });
+            Path stageDir = service.downloadAndStage(update,
+                    (downloaded, total) -> {
+                        int percent = total > 0
+                                ? (int) Math.min(100,
+                                        downloaded * 100 / total)
+                                : -1;
+                        if (percent == lastPercent[0]) {
+                            return;
+                        }
+                        lastPercent[0] = percent;
+                        Platform.runLater(() -> statusLabel.setText(
+                                progressText(update, downloaded, total)));
+                    });
             Platform.runLater(() -> {
-                statusLabel.setText(Lang.tr("update.applying", update.version()));
-                applyStagedUpdate(service, update);
+                statusLabel.setText(
+                        Lang.tr("update.applying", update.version()));
+                applyStagedUpdate(service, update, stageDir);
             });
         } catch (IOException | RuntimeException e) {
             automaticUpdateRunning = false;
@@ -3577,25 +3573,36 @@ public class MainView {
         if (update == null) {
             return;
         }
-        if (!UpdateApplier.canApplyInPlace()) {
-            Platform.runLater(() -> showUpdateWindow(service, result, null));
-            return;
-        }
+        Path stageDir = service.stagedUpdate()
+                .map(pending -> pending.stageDir()).orElse(null);
         automaticUpdateRunning = true;
         Platform.runLater(() -> {
             statusLabel.setText(Lang.tr("update.applying", update.version()));
-            applyStagedUpdate(service, update);
+            applyStagedUpdate(service, update, stageDir);
         });
     }
 
     /**
-     * Запускает обновляльщик и завершает лаунчер, чтобы тот заменил свои
-     * файлы. Если раскладка не распознана, показывает окно с ручным
-     * сценарием.
+     * Применяет подготовленное обновление: на установленной копии —
+     * скриптом обновляльщика, а при запуске из IDE/Gradle — раскладывает
+     * файлы в портативную копию и перезапускает лаунчер уже из неё.
+     * Ручной сценарий остаётся только на случай, если не вышло ни то,
+     * ни другое.
      */
-    private void applyStagedUpdate(UpdateService service, LauncherUpdate update) {
+    private void applyStagedUpdate(UpdateService service,
+                                   LauncherUpdate update, Path stageDir) {
         try {
             if (service.applyStaged().isPresent()) {
+                // Установленная копия заменит файлы после нашего выхода.
+                Platform.exit();
+                return;
+            }
+            if (PortableUpdateInstaller.isInstallable(stageDir)) {
+                Path home = PortableUpdateInstaller.install(
+                        stageDir, update.version());
+                PortableUpdateInstaller.launch(home);
+                // Подготовка больше не нужна: копия установлена и запущена.
+                service.clearStagedExcept(home);
                 Platform.exit();
                 return;
             }
@@ -3770,14 +3777,14 @@ public class MainView {
         if (footerVersionLabel == null) return;
         if (footerOffline) {
             footerVersionLabel.setText(footerVersionsCount > 0
-                    ? Lang.tr("footer.offline.cached", APP_VERSION,
+                    ? Lang.tr("footer.offline.cached", AppVersion.current(),
                             footerVersionsCount)
-                    : Lang.tr("footer.offline", APP_VERSION));
+                    : Lang.tr("footer.offline", AppVersion.current()));
         } else {
             footerVersionLabel.setText(footerVersionsCount >= 0
-                    ? Lang.tr("footer.loaded", APP_VERSION,
+                    ? Lang.tr("footer.loaded", AppVersion.current(),
                             footerVersionsCount)
-                    : Lang.tr("footer.version", APP_VERSION));
+                    : Lang.tr("footer.version", AppVersion.current()));
         }
     }
 

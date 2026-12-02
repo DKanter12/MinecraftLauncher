@@ -124,6 +124,10 @@ public final class UpdateApplier {
         } catch (IOException ignored) {
             // откат к bin/ или jar
         }
+        // Портативная копия: <home>/app/*.jar, запуск через javaw -cp.
+        if (PortableUpdateInstaller.isPortableLayout(appHome)) {
+            return Optional.of(PortableUpdateInstaller.launchCommand(appHome));
+        }
         Path bin = appHome.resolve("bin");
         if (Files.isDirectory(bin)) {
             Path preferred = bin.resolve("MinecraftLauncher.bat");

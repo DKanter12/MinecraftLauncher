@@ -28,21 +28,32 @@ public final class AppVersion {
 
     /** @return запущенная версия лаунчера. */
     public static String current() {
-        Path home = appHome();
-        if (home != null) {
-            Path marker = home.resolve("version.txt");
-            try {
-                if (Files.isRegularFile(marker)) {
-                    String version = Files.readString(marker).trim();
-                    if (!version.isEmpty()) {
-                        return version;
-                    }
-                }
-            } catch (Exception ignored) {
-                // откат к встроенной версии
-            }
+        String installed = markerVersion(appHome());
+        if (installed != null) {
+            return installed;
         }
-        return BUILT_IN;
+        // Запуск из IDE/Gradle: версией считаем установленную портативную
+        // копию — иначе одно и то же обновление скачивалось бы при каждом
+        // старте, даже когда оно уже установлено.
+        return PortableUpdateInstaller.installedVersion().orElse(BUILT_IN);
+    }
+
+    private static String markerVersion(Path home) {
+        if (home == null) {
+            return null;
+        }
+        try {
+            Path marker = home.resolve("version.txt");
+            if (Files.isRegularFile(marker)) {
+                String version = Files.readString(marker).trim();
+                if (!version.isEmpty()) {
+                    return version;
+                }
+            }
+        } catch (Exception ignored) {
+            // откат к встроенной версии
+        }
+        return null;
     }
 
     /**
@@ -63,7 +74,9 @@ public final class AppVersion {
                 // иначе апдейтер копировал бы файлы внутрь app/.
                 if ("app".equals(dir.getFileName().toString())) {
                     Path home = dir.getParent();
-                    if (home != null && looksLikeAppImage(home)) {
+                    if (home != null && (looksLikeAppImage(home)
+                            || PortableUpdateInstaller
+                                    .isPortableLayout(home))) {
                         return home;
                     }
                 }
