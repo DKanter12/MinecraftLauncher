@@ -16,6 +16,7 @@ import org.example.launcher.infrastructure.filesystem.GameDirectory;
 import org.example.launcher.infrastructure.settings.FileSettingsRepository;
 import org.example.launcher.presentation.MainView;
 import org.example.launcher.presentation.ThemeManager;
+import org.example.launcher.presentation.WindowChrome;
 
 /**
  * Точка входа JavaFX-приложения Minecraft Launcher.
@@ -68,14 +69,16 @@ public class LauncherApplication extends Application {
 
         MainView view = new MainView(context);
 
-        Scene scene = new Scene(view.getView(), 1180, 680);
+        Scene scene = new Scene(view.getView(), 1360, 820);
         ThemeManager.apply(scene);
 
+        stage.initStyle(javafx.stage.StageStyle.UNDECORATED);
         stage.setTitle("MDD Launcher");
-        stage.setMinWidth(900);
-        stage.setMinHeight(520);
+        stage.setMinWidth(1100);
+        stage.setMinHeight(700);
         stage.setScene(scene);
         org.example.launcher.presentation.AppIcon.apply(stage);
+        WindowChrome.install(stage, scene);
         stage.setOnCloseRequest(e -> Platform.exit());
         stage.show();
 

@@ -8,6 +8,8 @@ import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -162,12 +164,17 @@ public class MainView {
     private Label statusLabel;
     private boolean versionsLoadFailed = false;
 
-    // Header-навигация + виды
+    // Боковая навигация + виды
     private enum View {
-        INSTANCES, PROFILES, SERVER, IMPORT, CREATE, SETTINGS
+        HOME, INSTANCES, MODS, RESOURCEPACKS, PROFILES, SERVER,
+        IMPORT, CREATE, SETTINGS
     }
 
-    private View currentView = View.INSTANCES;
+    private enum InstanceStatus {
+        ANY, NEVER, PLAYED, FAILED, RUNNING
+    }
+
+    private View currentView = View.HOME;
     /** Табы Header: текстовые + иконочные (профили, настройки). */
     private final List<Button> headerTabs = new ArrayList<>();
     private StackPane viewStack;
@@ -182,9 +189,12 @@ public class MainView {
     // Вид инстансов (сетка карточек)
     private FlowPane instanceCards;
     private ScrollPane instancesScroll;
-    private VBox instanceFilterChips;
+    private FlowPane instanceFilterChips;
+    private FlowPane instanceStatusChips;
     private Label instanceCountLabel;
     private ToggleGroup instanceFilterGroup;
+    private ToggleGroup instanceStatusFilterGroup;
+    private InstanceStatus instanceStatusFilter = InstanceStatus.ANY;
     private String selectedInstanceId;
     private String instanceSearchText = "";
     private ModLoaderType instanceLoaderFilter;
@@ -192,6 +202,23 @@ public class MainView {
     private ComboBox<String> instanceSortCombo;
     /** Сборка, у которой последний запуск упал: красное состояние карточки. */
     private String lastFailedProfileId;
+
+    // Новый главный экран, боковая навигация и общая шапка
+    private VBox homeView;
+    private VBox modsView;
+    private VBox resourcePacksView;
+    private StackPane mainBackdrop;
+    private HBox mainTopbar;
+    private TextField globalSearchField;
+    private ScrollPane homeScroll;
+    private StackPane homeLastBuildSlot;
+    private FlowPane homeBuildsFlow;
+    private Label homeBuildCountLabel;
+    private Label sidebarAccountName;
+    private Label sidebarAccountStatus;
+    private Button sidebarProfilesButton;
+    private final Map<String, Image> imageCache = new HashMap<>();
+    private final Set<String> favoriteInstanceIds = new HashSet<>();
 
     // Остальные виды
     private VBox instancesView;
@@ -359,23 +386,40 @@ public class MainView {
         root = new BorderPane();
         root.getStyleClass().add("root-pane");
 
+        mainTopbar = buildMainTopbar();
+        homeView = buildHomeView();
         instancesView = buildInstancesView();
+        modsView = buildPlaceholderView(
+                "nav.mods", "placeholder.mods.title", "placeholder.mods.text",
+                "placeholder.mods.open", "mods");
+        resourcePacksView = buildPlaceholderView(
+                "nav.resourcepacks", "placeholder.packs.title",
+                "placeholder.packs.text", "placeholder.packs.open",
+                "resourcepacks");
         profilesView = buildProfilesView();
         settingsView = buildSettingsView();
         serverView = buildServerView();
         importView = buildImportView();
         createView = buildCreateView();
-        viewStack = new StackPane(instancesView, profilesView, serverView,
-                importView, createView, settingsView);
+        viewStack = new StackPane(homeView, instancesView, modsView,
+                resourcePacksView, profilesView, serverView, importView,
+                createView, settingsView);
+        viewStack.getStyleClass().add("content-stack");
 
-        root.setTop(buildHeader());
-        root.setCenter(viewStack);
-        root.setBottom(buildFooter());
+        mainBackdrop = buildMainBackdrop();
+        StackPane content = new StackPane(mainBackdrop, viewStack);
+        BorderPane main = new BorderPane(content);
+        main.setTop(mainTopbar);
+        main.setBottom(buildFooter());
+        main.getStyleClass().add("main-shell");
+
+        root.setLeft(buildAppSidebar());
+        root.setCenter(main);
         showView(initialView());
     }
 
     /**
-     * Стартовая вкладка: «Библиотека», либо вкладка из системного
+     * Стартовая вкладка: «Главная», либо вкладка из системного
      * свойства mdd.openView (для проверки интерфейса, напр.
      * -Dmdd.openView=SERVER). Некорректное значение игнорируется.
      */
@@ -386,10 +430,10 @@ public class MainView {
                 return View.valueOf(flag.trim().toUpperCase(
                         java.util.Locale.ROOT));
             } catch (IllegalArgumentException ignored) {
-                // неизвестная вкладка — открываем библиотеку
+                // неизвестная вкладка — открываем главную
             }
         }
-        return View.INSTANCES;
+        return View.HOME;
     }
 
     // --- Верхний Header: бренд, вкладки, профиль игрока ---
@@ -595,6 +639,778 @@ public class MainView {
         button.setOnAction(e -> showView(view));
         headerTabs.add(button);
         return button;
+    }
+
+    // ------------------------------------------------------------------
+    //  Новый каркас: боковая навигация, шапка, фон и главный экран
+    // ------------------------------------------------------------------
+
+    /** Левая тёмная панель: бренд, разделы и карточка аккаунта. */
+    private VBox buildAppSidebar() {
+        ImageView logo = imageView("/images/brand.png", 34, 34);
+        Label brandName = new Label("MDD");
+        brandName.getStyleClass().add("sidebar-brand-name");
+        Label brandSub = new Label("LAUNCHER");
+        brandSub.getStyleClass().add("sidebar-brand-sub");
+        VBox brandText = new VBox(0, brandName, brandSub);
+        HBox brand = new HBox(10, logo, brandText);
+        brand.setAlignment(Pos.CENTER_LEFT);
+        brand.getStyleClass().add("sidebar-brand");
+
+        Label section = new Label(Lang.tr("sidebar.section"));
+        section.getStyleClass().add("sidebar-section");
+
+        VBox nav = new VBox(4,
+                sidebarNavItem("\u2302", "nav.home", View.HOME),
+                sidebarNavItem("\u25A6", "nav.builds", View.INSTANCES),
+                sidebarNavItem("\u25C8", "nav.mods", View.MODS),
+                sidebarNavItem("\u25A4", "nav.resourcepacks", View.RESOURCEPACKS),
+                sidebarNavItem("\u2699", "nav.settings", View.SETTINGS));
+        nav.getStyleClass().add("sidebar-nav");
+
+        Region spacer = new Region();
+        VBox.setVgrow(spacer, Priority.ALWAYS);
+
+        VBox accountCard = buildSidebarAccount();
+
+        VBox sidebar = new VBox(18, brand, section, nav, spacer, accountCard);
+        sidebar.getStyleClass().add("app-sidebar");
+        sidebar.setPrefWidth(236);
+        sidebar.setMinWidth(236);
+        sidebar.setMaxWidth(236);
+        return sidebar;
+    }
+
+    /** Карточка аккаунта внизу sidebar: аватар, имя, выбор аккаунта. */
+    private VBox buildSidebarAccount() {
+        avatarView = new ImageView();
+        avatarView.setFitWidth(38);
+        avatarView.setFitHeight(38);
+        avatarView.setPreserveRatio(true);
+        Rectangle avatarMask = new Rectangle(38, 38);
+        avatarMask.setArcWidth(12);
+        avatarMask.setArcHeight(12);
+        avatarView.setClip(avatarMask);
+        avatarView.setVisible(false);
+
+        avatarPlaceholder = new Label("\uD83D\uDC64");
+        avatarPlaceholder.getStyleClass().add("avatar-placeholder");
+        offlineAccountBadge = new Label("\uD83C\uDFE0");
+        offlineAccountBadge.getStyleClass().add("avatar-offline-badge");
+        offlineAccountBadge.setTooltip(new Tooltip(
+                Lang.tr("account.offline.tip")));
+        StackPane.setAlignment(offlineAccountBadge, Pos.BOTTOM_RIGHT);
+        StackPane.setMargin(offlineAccountBadge, new Insets(0, -4, -4, 0));
+        avatarRing = new StackPane(avatarPlaceholder, avatarView,
+                offlineAccountBadge);
+        avatarRing.getStyleClass().add("avatar-ring");
+        offlineAccountBadge.setVisible(false);
+        offlineAccountBadge.setManaged(false);
+
+        sidebarAccountName = new Label(Lang.tr("account.none"));
+        sidebarAccountName.getStyleClass().add("sidebar-account-name");
+        sidebarAccountName.setMaxWidth(140);
+        sidebarAccountStatus = new Label(Lang.tr("sidebar.account.hint"));
+        sidebarAccountStatus.getStyleClass().add("sidebar-account-status");
+        VBox accountText = new VBox(2, sidebarAccountName, sidebarAccountStatus);
+        accountText.setAlignment(Pos.CENTER_LEFT);
+        HBox.setHgrow(accountText, Priority.ALWAYS);
+
+        accountCombo = new ComboBox<>();
+        accountCombo.setMaxWidth(Double.MAX_VALUE);
+        accountCombo.setPromptText(Lang.tr("account.none"));
+        accountCombo.setConverter(new javafx.util.StringConverter<>() {
+            @Override
+            public String toString(GameProfile profile) {
+                if (profile == null) return "";
+                String type = profile.isElyBy() ? Lang.tr("account.type.ely")
+                        : Lang.tr("account.type.offline");
+                return profile.name() + type;
+            }
+
+            @Override
+            public GameProfile fromString(String string) {
+                return null;
+            }
+        });
+        accountCombo.getSelectionModel().selectedItemProperty().addListener(
+                (obs, old, val) -> {
+                    if (suppressSelectionListener) return;
+                    if (val != null) {
+                        selectedProfile = val;
+                        saveLastSelectedAccount(val.name());
+                    }
+                    updateAvatar(val);
+                    updateSidebarAccount();
+                });
+        accountCombo.setTooltip(new Tooltip(Lang.tr("account.tip")));
+
+        addAccountButton = new Button("\uFF0B");
+        addAccountButton.getStyleClass().add("header-icon-button");
+        addAccountButton.setOnAction(e -> onAddAccount());
+        addAccountButton.setTooltip(new Tooltip(Lang.tr("account.add.tip")));
+
+        HBox row = new HBox(10, avatarRing, accountText, addAccountButton);
+        row.setAlignment(Pos.CENTER_LEFT);
+
+        Button profiles = new Button("\uD83D\uDC64  " + Lang.tr("nav.profiles"));
+        profiles.getStyleClass().add("sidebar-account-button");
+        profiles.setMaxWidth(Double.MAX_VALUE);
+        profiles.setOnAction(e -> showView(View.PROFILES));
+        sidebarProfilesButton = profiles;
+
+        VBox accountCard = new VBox(10, row, accountCombo, profiles);
+        accountCard.getStyleClass().add("sidebar-account");
+        return accountCard;
+    }
+
+    /** Пункт боковой навигации (активное состояние — в {@code showView}). */
+    private Button sidebarNavItem(String glyph, String key, View view) {
+        Label icon = new Label(glyph);
+        icon.getStyleClass().add("sidebar-nav-icon");
+        Label text = new Label(Lang.tr(key));
+        text.getStyleClass().add("sidebar-nav-text");
+        HBox content = new HBox(12, icon, text);
+        content.setAlignment(Pos.CENTER_LEFT);
+        Button button = new Button();
+        button.setGraphic(content);
+        button.getStyleClass().add("sidebar-nav-item");
+        button.setUserData(view);
+        button.setMaxWidth(Double.MAX_VALUE);
+        button.setAlignment(Pos.CENTER_LEFT);
+        button.setOnAction(e -> showView(view));
+        headerTabs.add(button);
+        return button;
+    }
+
+    /** Верхняя панель: глобальный поиск, быстрые входы и кнопки окна. */
+    private HBox buildMainTopbar() {
+        globalSearchField = new TextField();
+        globalSearchField.setPromptText(Lang.tr("search.global"));
+        globalSearchField.getStyleClass().add("global-search");
+        globalSearchField.setPrefWidth(380);
+        globalSearchField.setOnAction(e -> {
+            String text = globalSearchField.getText();
+            instanceSearchText = text == null ? ""
+                    : text.trim().toLowerCase();
+            if (instanceSearchField != null) {
+                instanceSearchField.setText(text);
+            }
+            showView(View.INSTANCES);
+        });
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        Button importButton = new Button("\u2B07  " + Lang.tr("nav.import"));
+        importButton.getStyleClass().add("topbar-action");
+        importButton.setOnAction(e -> showView(View.IMPORT));
+
+        Button catalogButton = new Button("\u2601  " + Lang.tr("nav.catalog"));
+        catalogButton.getStyleClass().add("topbar-action");
+        catalogButton.setOnAction(e -> showView(View.SERVER));
+
+        HBox windowControls = buildWindowControls();
+
+        HBox bar = new HBox(10, globalSearchField, spacer, importButton,
+                catalogButton, windowControls);
+        bar.setAlignment(Pos.CENTER_LEFT);
+        bar.setPadding(new Insets(10, 14, 10, 18));
+        bar.getStyleClass().addAll("main-topbar", "window-drag");
+        return bar;
+    }
+
+    /** Кнопки свернуть / развернуть / закрыть для окна без системной рамки. */
+    private HBox buildWindowControls() {
+        Button minimize = new Button("\u2013");
+        minimize.getStyleClass().add("window-button");
+        minimize.setTooltip(new Tooltip(Lang.tr("window.minimize")));
+        minimize.setOnAction(e -> {
+            Stage stage = currentStage();
+            if (stage != null) stage.setIconified(true);
+        });
+
+        Button maximize = new Button("\u25A1");
+        maximize.getStyleClass().add("window-button");
+        maximize.setTooltip(new Tooltip(Lang.tr("window.maximize")));
+        maximize.setOnAction(e -> {
+            Stage stage = currentStage();
+            if (stage != null) stage.setMaximized(!stage.isMaximized());
+        });
+
+        Button close = new Button("\u2715");
+        close.getStyleClass().addAll("window-button", "window-button-close");
+        close.setTooltip(new Tooltip(Lang.tr("window.close")));
+        close.setOnAction(e -> {
+            Stage stage = currentStage();
+            if (stage != null) stage.close();
+        });
+
+        HBox controls = new HBox(4, minimize, maximize, close);
+        controls.setAlignment(Pos.CENTER_RIGHT);
+        controls.getStyleClass().add("window-controls");
+        return controls;
+    }
+
+    private Stage currentStage() {
+        return root != null && root.getScene() != null
+                && root.getScene().getWindow() instanceof Stage stage
+                ? stage : null;
+    }
+
+    /** Затемняющая подложка с hero-картинкой (только на главной). */
+    private StackPane buildMainBackdrop() {
+        StackPane backdrop = new StackPane();
+        backdrop.getStyleClass().add("main-backdrop");
+        ImageView image = imageView("/images/home/hero.png", 0, 0);
+        if (image != null) {
+            image.fitWidthProperty().bind(backdrop.widthProperty());
+            image.fitHeightProperty().bind(backdrop.heightProperty());
+            image.setPreserveRatio(false);
+            backdrop.getChildren().add(image);
+        }
+        Region shade = new Region();
+        shade.getStyleClass().add("main-backdrop-shade");
+        backdrop.getChildren().add(shade);
+        backdrop.setVisible(false);
+        backdrop.setMouseTransparent(true);
+        return backdrop;
+    }
+
+    /** Главный экран: hero, последняя сборка, друзья, новости и быстрые действия. */
+    private VBox buildHomeView() {
+        homeLastBuildSlot = new StackPane();
+        homeLastBuildSlot.getStyleClass().add("hero-build-slot");
+        homeLastBuildSlot.setMinWidth(320);
+        homeLastBuildSlot.setPrefWidth(360);
+        homeLastBuildSlot.setMaxWidth(380);
+
+        Label eyebrow = new Label(Lang.tr("home.eyebrow"));
+        eyebrow.getStyleClass().add("hero-eyebrow");
+        Label title = new Label(Lang.tr("home.title"));
+        title.getStyleClass().add("hero-title");
+        title.setWrapText(true);
+        Label subtitle = new Label(Lang.tr("home.subtitle"));
+        subtitle.getStyleClass().add("hero-subtitle");
+        subtitle.setWrapText(true);
+
+        Button play = new Button("\u25B6  " + Lang.tr("home.play"));
+        play.getStyleClass().add("hero-play");
+        play.setOnAction(e -> playMostRecentBuild());
+
+        Button allBuilds = new Button(Lang.tr("home.allbuilds"));
+        allBuilds.getStyleClass().add("hero-ghost");
+        allBuilds.setOnAction(e -> showView(View.INSTANCES));
+
+        HBox actions = new HBox(10, play, allBuilds);
+        actions.setAlignment(Pos.CENTER_LEFT);
+
+        VBox heroText = new VBox(12, eyebrow, title, subtitle, actions);
+        heroText.setAlignment(Pos.CENTER_LEFT);
+        heroText.getStyleClass().add("hero-text");
+        HBox.setHgrow(heroText, Priority.ALWAYS);
+
+        HBox heroRow = new HBox(24, heroText, homeLastBuildSlot);
+        heroRow.setAlignment(Pos.CENTER_LEFT);
+        heroRow.getStyleClass().add("hero-row");
+
+        StackPane hero = new StackPane();
+        hero.getStyleClass().add("hero");
+        hero.setMinHeight(320);
+        hero.setPrefHeight(320);
+        hero.setMaxHeight(340);
+        Image heroBg = image("/images/home/hero.png");
+        if (heroBg != null && !heroBg.isError()) {
+            ImageView heroImage = new ImageView(heroBg);
+            heroImage.setManaged(false);
+            heroImage.setPreserveRatio(false);
+            heroImage.fitWidthProperty().bind(hero.widthProperty());
+            heroImage.fitHeightProperty().bind(hero.heightProperty());
+            Rectangle heroClip = new Rectangle();
+            heroClip.widthProperty().bind(hero.widthProperty());
+            heroClip.heightProperty().bind(hero.heightProperty());
+            heroClip.setArcWidth(36);
+            heroClip.setArcHeight(36);
+            heroImage.setClip(heroClip);
+            hero.getChildren().add(heroImage);
+        }
+        Region heroShade = new Region();
+        heroShade.getStyleClass().add("hero-shade");
+        hero.getChildren().addAll(heroShade, heroRow);
+        VBox.setMargin(hero, new Insets(0, 0, 4, 0));
+
+        // «Мои сборки» + панель друзей
+        homeBuildCountLabel = new Label();
+        homeBuildCountLabel.getStyleClass().add("section-count");
+        Label buildsTitle = new Label(Lang.tr("home.mybuilds"));
+        buildsTitle.getStyleClass().add("section-title");
+        HBox buildsHeader = new HBox(10, buildsTitle, homeBuildCountLabel);
+        buildsHeader.setAlignment(Pos.CENTER_LEFT);
+        Region buildsSpacer = new Region();
+        HBox.setHgrow(buildsSpacer, Priority.ALWAYS);
+        Button all = new Button(Lang.tr("home.all") + "  \u203A");
+        all.getStyleClass().add("link-button");
+        all.setOnAction(e -> showView(View.INSTANCES));
+        buildsHeader.getChildren().addAll(buildsSpacer, all);
+
+        homeBuildsFlow = new FlowPane(14, 14);
+        homeBuildsFlow.getStyleClass().add("home-builds-flow");
+
+        VBox buildsSection = new VBox(12, buildsHeader, homeBuildsFlow);
+        buildsSection.getStyleClass().add("home-section");
+        HBox.setHgrow(buildsSection, Priority.ALWAYS);
+
+        VBox mainRow = new VBox(12, buildsSection);
+        HBox.setHgrow(mainRow, Priority.ALWAYS);
+
+        VBox friends = buildFriendsPanel();
+        HBox midRow = new HBox(18, mainRow, friends);
+        HBox.setHgrow(mainRow, Priority.ALWAYS);
+
+        // Новости и быстрые действия
+        Label newsTitle = new Label(Lang.tr("home.news"));
+        newsTitle.getStyleClass().add("section-title");
+        HBox newsCards = new HBox(14,
+                buildNewsCard("/images/news/portal.png",
+                        Lang.tr("home.news.one.title"),
+                        Lang.tr("home.news.one.text"), true),
+                buildNewsCard(null, Lang.tr("home.news.two.title"),
+                        Lang.tr("home.news.two.text"), false),
+                buildNewsCard(null, Lang.tr("home.news.three.title"),
+                        Lang.tr("home.news.three.text"), false));
+        newsCards.getStyleClass().add("news-row");
+        VBox newsSection = new VBox(12, newsTitle, newsCards);
+
+        Label quickTitle = new Label(Lang.tr("home.quick"));
+        quickTitle.getStyleClass().add("section-title");
+        HBox quickRow = new HBox(12,
+                quickAction("\u2750", "home.quick.folder", this::openRootFolder),
+                quickAction("\u2B07", "home.quick.import",
+                        () -> showView(View.IMPORT)),
+                quickAction("\u2601", "home.quick.server",
+                        () -> showView(View.SERVER)),
+                quickAction("\u2699", "home.quick.settings",
+                        () -> showView(View.SETTINGS)));
+        quickRow.getStyleClass().add("quick-row");
+        VBox quickSection = new VBox(12, quickTitle, quickRow);
+
+        VBox content = new VBox(24, hero, midRow, newsSection, quickSection);
+        content.setPadding(new Insets(24, 28, 28, 28));
+        content.getStyleClass().add("home-content");
+
+        ScrollPane scroll = new ScrollPane(content);
+        scroll.setFitToWidth(true);
+        scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        scroll.getStyleClass().addAll("cards-scroll", "home-scroll");
+        homeScroll = scroll;
+
+        VBox view = new VBox(scroll);
+        VBox.setVgrow(scroll, Priority.ALWAYS);
+        view.getStyleClass().addAll("page-view", "home-view");
+        return view;
+    }
+
+    private VBox buildFriendsPanel() {
+        Label title = new Label(Lang.tr("home.friends"));
+        title.getStyleClass().add("section-title");
+        Label online = new Label(Lang.tr("home.friends.demo"));
+        online.getStyleClass().add("friends-demo-badge");
+
+        HBox header = new HBox(10, title, online);
+        header.setAlignment(Pos.CENTER_LEFT);
+
+        VBox rows = new VBox(10,
+                friendRow("/images/friends/blue.png", "SteveBuilder",
+                        Lang.tr("home.friends.status.building")),
+                friendRow("/images/friends/pink.png", "AlexCraft",
+                        Lang.tr("home.friends.status.online")));
+
+        Label note = new Label(Lang.tr("home.friends.note"));
+        note.getStyleClass().add("friends-note");
+        note.setWrapText(true);
+
+        VBox panel = new VBox(14, header, rows, note);
+        panel.getStyleClass().add("friends-panel");
+        panel.setMinWidth(280);
+        panel.setPrefWidth(300);
+        panel.setMaxWidth(320);
+        return panel;
+    }
+
+    private HBox friendRow(String avatarPath, String name, String status) {
+        ImageView avatar = imageView(avatarPath, 38, 38);
+        StackPane avatarWrap = new StackPane();
+        avatarWrap.getStyleClass().add("friend-avatar");
+        if (avatar != null) {
+            avatarWrap.getChildren().add(avatar);
+            Rectangle clip = new Rectangle(38, 38);
+            clip.setArcWidth(12);
+            clip.setArcHeight(12);
+            avatar.setClip(clip);
+        }
+        Label nameLabel = new Label(name);
+        nameLabel.getStyleClass().add("friend-name");
+        Label statusLabel2 = new Label(status);
+        statusLabel2.getStyleClass().add("friend-status");
+        VBox text = new VBox(2, nameLabel, statusLabel2);
+        Label dot = new Label("\u25CF");
+        dot.getStyleClass().add("friend-dot");
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        HBox row = new HBox(10, avatarWrap, text, spacer, dot);
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.getStyleClass().add("friend-row");
+        return row;
+    }
+
+    private VBox buildNewsCard(String imagePath, String title, String text,
+                               boolean featured) {
+        VBox card = new VBox(6);
+        card.getStyleClass().add("news-card");
+        if (featured) {
+            card.getStyleClass().add("news-card-featured");
+        }
+        ImageView image = imagePath == null ? null
+                : imageView(imagePath, 0, 0);
+        if (image != null) {
+            image.setPreserveRatio(false);
+            StackPane imageWrap = new StackPane(image);
+            imageWrap.getStyleClass().add("news-image");
+            image.fitWidthProperty().bind(imageWrap.widthProperty());
+            image.fitHeightProperty().bind(imageWrap.heightProperty());
+            card.getChildren().add(imageWrap);
+        }
+        Label titleLabel = new Label(title);
+        titleLabel.getStyleClass().add("news-title");
+        titleLabel.setWrapText(true);
+        Label textLabel = new Label(text);
+        textLabel.getStyleClass().add("news-text");
+        textLabel.setWrapText(true);
+        card.getChildren().addAll(titleLabel, textLabel);
+        HBox.setHgrow(card, Priority.ALWAYS);
+        card.setMaxWidth(Double.MAX_VALUE);
+        return card;
+    }
+
+    private Button quickAction(String glyph, String key, Runnable action) {
+        Label icon = new Label(glyph);
+        icon.getStyleClass().add("quick-icon");
+        Label text = new Label(Lang.tr(key));
+        text.getStyleClass().add("quick-text");
+        text.setWrapText(true);
+        VBox content = new VBox(8, icon, text);
+        content.setAlignment(Pos.CENTER_LEFT);
+        Button button = new Button();
+        button.setGraphic(content);
+        button.getStyleClass().add("quick-action");
+        button.setMaxWidth(Double.MAX_VALUE);
+        button.setMinHeight(76);
+        button.setPrefHeight(76);
+        button.setMaxHeight(76);
+        HBox.setHgrow(button, Priority.ALWAYS);
+        button.setOnAction(e -> action.run());
+        return button;
+    }
+
+    /** Заглушка раздела, который ещё не реализован (моды/ресурспаки). */
+    private VBox buildPlaceholderView(String navKey, String titleKey,
+                                      String textKey, String openKey,
+                                      String folderName) {
+        Label icon = new Label("\u25C8");
+        icon.getStyleClass().add("placeholder-icon");
+        Label title = new Label(Lang.tr(titleKey));
+        title.getStyleClass().add("placeholder-title");
+        Label text = new Label(Lang.tr(textKey));
+        text.getStyleClass().add("placeholder-text");
+        text.setWrapText(true);
+        text.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);
+
+        Label soon = new Label(Lang.tr("placeholder.soon"));
+        soon.getStyleClass().add("placeholder-badge");
+
+        Button open = new Button(Lang.tr(openKey));
+        open.getStyleClass().add("accent-button");
+        open.setOnAction(e -> openRootFolder(folderName));
+
+        VBox card = new VBox(14, soon, icon, title, text, open);
+        card.setAlignment(Pos.CENTER);
+        card.getStyleClass().add("placeholder-card");
+        card.setMaxWidth(560);
+
+        VBox view = new VBox(card);
+        view.setAlignment(Pos.CENTER);
+        view.setPadding(new Insets(40));
+        view.getStyleClass().addAll("page-view", "placeholder-view");
+        VBox.setVgrow(card, Priority.NEVER);
+        return view;
+    }
+
+    /** Перестраивает главный экран по актуальному списку сборок. */
+    private void refreshHomeView() {
+        if (homeBuildsFlow == null) return;
+        homeBuildsFlow.getChildren().clear();
+        List<ModdedProfile> sorted = new ArrayList<>(moddedProfiles);
+        sorted.sort(Comparator
+                .comparing((ModdedProfile p) -> p.lastPlayedTime()
+                        .orElse(null),
+                        Comparator.nullsFirst(Comparator.naturalOrder()))
+                .reversed()
+                .thenComparing(p -> p.name().toLowerCase()));
+        if (homeBuildCountLabel != null) {
+            homeBuildCountLabel.setText(
+                    Lang.tr("instances.count", moddedProfiles.size()));
+        }
+        int shown = 0;
+        for (ModdedProfile profile : sorted) {
+            if (shown++ >= 4) break;
+            homeBuildsFlow.getChildren().add(buildHomeBuildCard(profile));
+        }
+        if (sorted.isEmpty()) {
+            Label empty = new Label(Lang.tr("home.nobuilds"));
+            empty.getStyleClass().add("empty-hint");
+            homeBuildsFlow.getChildren().add(empty);
+        }
+        if (homeLastBuildSlot != null) {
+            homeLastBuildSlot.getChildren().clear();
+            if (!sorted.isEmpty()) {
+                homeLastBuildSlot.getChildren().add(
+                        buildHeroBuildCard(sorted.get(0)));
+            } else {
+                Label hint = new Label(Lang.tr("home.nobuilds"));
+                hint.getStyleClass().add("empty-hint");
+                homeLastBuildSlot.getChildren().add(hint);
+            }
+        }
+        updateSidebarAccount();
+    }
+
+    private void updateSidebarAccount() {
+        if (sidebarAccountName == null) return;
+        GameProfile profile = selectedProfile;
+        sidebarAccountName.setText(profile == null
+                ? Lang.tr("account.none") : profile.name());
+        sidebarAccountStatus.setText(profile == null
+                ? Lang.tr("sidebar.account.hint")
+                : profile.isElyBy() ? "Ely.by" : Lang.tr("account.offline"));
+    }
+
+    /** Компактная карточка сборки для блока «Мои сборки» на главной. */
+    private VBox buildHomeBuildCard(ModdedProfile profile) {
+        StackPane cover = new StackPane();
+        cover.getStyleClass().addAll("home-card-cover",
+                accentClass(profile.loaderType()));
+        cover.setPrefHeight(96);
+        javafx.scene.Node art = buildBuildAvatar(profile, 64);
+        if (art != null) {
+            cover.getChildren().add(art);
+        }
+        applyCoverBackground(cover, profile);
+
+        Label name = new Label(profile.name());
+        name.getStyleClass().add("home-card-name");
+        name.setTextOverrun(OverrunStyle.ELLIPSIS);
+        name.setMaxWidth(Double.MAX_VALUE);
+        name.setTooltip(new Tooltip(profile.name()));
+
+        Label sub = new Label(cardSubLine(profile));
+        sub.getStyleClass().add("home-card-sub");
+        sub.setTextOverrun(OverrunStyle.ELLIPSIS);
+        sub.setMaxWidth(Double.MAX_VALUE);
+
+        Button play = new Button("\u25B6");
+        play.getStyleClass().add("home-card-play");
+        play.setTooltip(new Tooltip(Lang.tr("button.play")));
+        play.setOnAction(e -> {
+            selectInstance(profile.id());
+            startInstanceLaunch(profile);
+        });
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        HBox footer = new HBox(8, sub, spacer, play);
+        footer.setAlignment(Pos.CENTER_LEFT);
+
+        VBox card = new VBox(8, cover, name, footer);
+        card.getStyleClass().add("home-build-card");
+        card.setPrefWidth(228);
+        card.setMaxWidth(228);
+        hoverLift(card, -2);
+        card.setOnMouseClicked(e -> {
+            if (e.getClickCount() == 1) {
+                selectInstance(profile.id());
+            }
+            if (e.getClickCount() == 2) {
+                startInstanceLaunch(profile);
+            }
+        });
+        return card;
+    }
+
+    /** Крупная карточка последней сборки внутри hero-баннера. */
+    private VBox buildHeroBuildCard(ModdedProfile profile) {
+        Label label = new Label(Lang.tr("home.lastbuild"));
+        label.getStyleClass().add("hero-card-label");
+        Label name = new Label(profile.name());
+        name.getStyleClass().add("hero-card-name");
+        name.setTextOverrun(OverrunStyle.ELLIPSIS);
+        name.setMaxWidth(Double.MAX_VALUE);
+        Label sub = new Label(cardSubLine(profile));
+        sub.getStyleClass().add("hero-card-sub");
+        sub.setTextOverrun(OverrunStyle.ELLIPSIS);
+        sub.setMaxWidth(Double.MAX_VALUE);
+
+        Button play = new Button("\u25B6  " + Lang.tr("button.play"));
+        play.getStyleClass().add("hero-card-play");
+        play.setMaxWidth(Double.MAX_VALUE);
+        play.setOnAction(e -> {
+            selectInstance(profile.id());
+            startInstanceLaunch(profile);
+        });
+
+        StackPane art = new StackPane();
+        art.getStyleClass().addAll("hero-card-art",
+                accentClass(profile.loaderType()));
+        javafx.scene.Node avatar = buildBuildAvatar(profile, 72);
+        if (avatar != null) {
+            art.getChildren().add(avatar);
+        }
+        VBox card = new VBox(10, label, art, name, sub, play);
+        card.getStyleClass().add("hero-build-card");
+        return card;
+    }
+
+    /** Аватар сборки: своя картинка → картинка из сборки → стиль загрузчика. */
+    private javafx.scene.Node buildBuildAvatar(ModdedProfile profile,
+                                               double size) {
+        Path custom = customInstanceIcon(profile);
+        Image image = custom != null ? loadImage(custom.toUri().toString())
+                : loaderAvatar(profile.loaderType());
+        if (image != null && !image.isError()) {
+            ImageView view = new ImageView(image);
+            view.setFitWidth(size);
+            view.setFitHeight(size);
+            view.setPreserveRatio(true);
+            Rectangle clip = new Rectangle(size, size);
+            clip.setArcWidth(size * 0.28);
+            clip.setArcHeight(size * 0.28);
+            view.setClip(clip);
+            return view;
+        }
+        ImageView loader = loaderImage(profile.loaderType());
+        if (loader != null) {
+            loader.setFitWidth(size);
+            loader.setFitHeight(size);
+            return loader;
+        }
+        Label fallback = new Label(iconText(profile.loaderType()));
+        fallback.getStyleClass().add("instance-banner-logo");
+        return fallback;
+    }
+
+    /** Обложка: своя картинка сборки, иначе сгенерированный фон по загрузчику. */
+    private void applyCoverBackground(StackPane region, ModdedProfile profile) {
+        Path custom = customInstanceIcon(profile);
+        Image image = custom != null ? loadImage(custom.toUri().toString())
+                : null;
+        if (image == null) {
+            image = image("/images/covers/" + coverName(profile) + ".png");
+        }
+        if (image == null || image.isError()) return;
+        ImageView view = new ImageView(image);
+        view.setManaged(false);
+        view.setPreserveRatio(false);
+        view.fitWidthProperty().bind(region.widthProperty());
+        view.fitHeightProperty().bind(region.heightProperty());
+        Rectangle clip = new Rectangle();
+        clip.widthProperty().bind(region.widthProperty());
+        clip.heightProperty().bind(region.heightProperty());
+        clip.setArcWidth(20);
+        clip.setArcHeight(20);
+        view.setClip(clip);
+        region.getChildren().add(0, view);
+    }
+
+    private static String coverName(ModdedProfile profile) {
+        return switch (profile.loaderType()) {
+            case VANILLA -> "forest";
+            case FABRIC -> "castle";
+            case FORGE -> "nether";
+            case NEOFORGE -> "skyblock";
+            case QUILT -> "forest";
+            case MODRINTH -> "castle";
+        };
+    }
+
+    private static Image loaderAvatar(ModLoaderType type) {
+        String name = switch (type) {
+            case VANILLA -> "vanilla";
+            case FABRIC -> "fabric";
+            case FORGE -> "forge";
+            case NEOFORGE -> "neoforge";
+            case QUILT -> "quilt";
+            case MODRINTH -> "modrinth";
+        };
+        var url = MainView.class.getResource("/images/avatars/" + name + ".png");
+        return url == null ? null : new Image(url.toExternalForm());
+    }
+
+    private ImageView imageView(String path, double width, double height) {
+        Image image = image(path);
+        if (image == null || image.isError()) return null;
+        ImageView view = new ImageView(image);
+        if (width > 0) view.setFitWidth(width);
+        if (height > 0) view.setFitHeight(height);
+        view.setPreserveRatio(width <= 0 || height <= 0);
+        return view;
+    }
+
+    private Image image(String path) {
+        return imageCache.computeIfAbsent(path, p -> {
+            var url = MainView.class.getResource(p);
+            return url == null ? null : new Image(url.toExternalForm(), false);
+        });
+    }
+
+    private static Image loadImage(String uri) {
+        try {
+            Image image = new Image(uri, false);
+            return image.isError() ? null : image;
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private void playMostRecentBuild() {
+        if (moddedProfiles.isEmpty()) {
+            onNewInstance();
+            return;
+        }
+        ModdedProfile best = moddedProfiles.stream()
+                .max(Comparator.comparing(p -> p.lastPlayedTime()
+                        .orElse(java.time.OffsetDateTime.MIN)))
+                .orElse(moddedProfiles.get(0));
+        selectInstance(best.id());
+        startInstanceLaunch(best);
+    }
+
+    /** Открывает корневую папку лаунчера или её подкаталог. */
+    private void openRootFolder() {
+        openRootFolder(null);
+    }
+
+    private void openRootFolder(String subfolder) {
+        try {
+            Path dir = GameDirectory.defaultDirectory().root();
+            if (subfolder != null && !subfolder.isBlank()) {
+                dir = dir.resolve(subfolder);
+                Files.createDirectories(dir);
+            }
+            java.awt.Desktop.getDesktop().open(dir.toFile());
+            statusLabel.setText(Lang.tr("folder.opened", dir));
+        } catch (Exception ex) {
+            statusLabel.setText(
+                    Lang.tr("folder.open.failed", ex.getMessage()));
+        }
     }
 
     // --- Вид «Импорт»: .mrpack / .zip в новый изолированный инстанс ---
@@ -932,9 +1748,9 @@ public class MainView {
         searchWrap.setPrefWidth(320);
         searchWrap.setMinWidth(220);
 
-        // --- Заголовок страницы: «Библиотека» + счётчик сборок ---
-        Label libraryTitle = new Label(Lang.tr("nav.library"));
-        libraryTitle.getStyleClass().add("title-label");
+        // --- Заголовок страницы: «Сборки» + счётчик ---
+        Label libraryTitle = new Label(Lang.tr("nav.builds"));
+        libraryTitle.getStyleClass().add("page-title");
         instanceCountLabel = new Label();
         instanceCountLabel.getStyleClass().add("store-count");
         instanceCountLabel.setTooltip(new Tooltip(Lang.tr("instances.count.tip")));
@@ -943,31 +1759,42 @@ public class MainView {
 
         Button createBuildButton = new Button(
                 "\u271A  " + Lang.tr("instances.create"));
-        createBuildButton.getStyleClass().add("pack-install");
+        createBuildButton.getStyleClass().add("accent-button");
         createBuildButton.setTooltip(new Tooltip(Lang.tr("instances.create.tip")));
         createBuildButton.setOnAction(e -> onNewInstance());
 
+        Button catalogButton = new Button(
+                "\u2601  " + Lang.tr("nav.catalog"));
+        catalogButton.getStyleClass().add("ghost-button");
+        catalogButton.setOnAction(e -> showView(View.SERVER));
+
         Region topSpacer = new Region();
         HBox.setHgrow(topSpacer, Priority.ALWAYS);
-        HBox topRow = new HBox(14, titleRow, topSpacer, searchWrap,
-                createBuildButton);
+        HBox topRow = new HBox(12, titleRow, topSpacer, searchWrap,
+                catalogButton, createBuildButton);
         topRow.setAlignment(Pos.CENTER_LEFT);
+        topRow.getStyleClass().add("page-toolbar");
 
-        // --- Боковая навигация: фильтры + сортировка ---
-        Label filtersTitle = new Label(Lang.tr("filter.title").toUpperCase());
-        filtersTitle.getStyleClass().add("side-nav-title");
-
-        instanceFilterChips = new VBox(2);
-        instanceFilterChips.getStyleClass().add("filter-row");
-        instanceFilterChips.setAlignment(Pos.TOP_LEFT);
+        // --- Фильтры: загрузчики, статус и сортировка ---
+        instanceFilterChips = new FlowPane(8, 8);
+        instanceFilterChips.setPrefWrapLength(840);
+        instanceFilterChips.getStyleClass().add("chip-flow");
         instanceFilterGroup = new ToggleGroup();
         addInstanceFilterChip(Lang.tr("filter.all"), null);
         for (ModLoaderType loader : ModLoaderType.values()) {
             addInstanceFilterChip(loader.displayName(), loader);
         }
 
-        Label sortTitle = new Label(Lang.tr("sort.title").toUpperCase());
-        sortTitle.getStyleClass().add("side-nav-title");
+        instanceStatusChips = new FlowPane(8, 8);
+        instanceStatusChips.setPrefWrapLength(640);
+        instanceStatusChips.getStyleClass().add("chip-flow");
+        instanceStatusFilterGroup = new ToggleGroup();
+        addInstanceStatusChip(Lang.tr("status.any"), InstanceStatus.ANY);
+        addInstanceStatusChip(Lang.tr("status.never"), InstanceStatus.NEVER);
+        addInstanceStatusChip(Lang.tr("status.played"), InstanceStatus.PLAYED);
+        addInstanceStatusChip(Lang.tr("status.failed"), InstanceStatus.FAILED);
+        addInstanceStatusChip(Lang.tr("status.running"), InstanceStatus.RUNNING);
+
         instanceSortCombo = new ComboBox<>();
         instanceSortCombo.getItems().addAll(
                 Lang.tr("sort.lastplayed"),
@@ -975,23 +1802,23 @@ public class MainView {
                 Lang.tr("sort.created"),
                 Lang.tr("sort.version"));
         instanceSortCombo.getSelectionModel().select(0);
-        instanceSortCombo.setMaxWidth(Double.MAX_VALUE);
+        instanceSortCombo.setPrefWidth(190);
         instanceSortCombo.valueProperty().addListener(
                 (obs, old, val) -> refreshInstanceCards());
 
-        Region navSpacer = new Region();
-        VBox.setVgrow(navSpacer, Priority.ALWAYS);
-        VBox filters = new VBox(2, filtersTitle, instanceFilterChips,
-                navSpacer, sortTitle, instanceSortCombo);
-        filters.getStyleClass().add("side-nav");
-        filters.setPrefWidth(216);
-        filters.setMinWidth(216);
-        filters.setPadding(new Insets(6, 4, 10, 4));
+        Region filterSpacer = new Region();
+        HBox.setHgrow(filterSpacer, Priority.ALWAYS);
+        HBox loaderRow = new HBox(10, instanceFilterChips, filterSpacer,
+                instanceSortCombo);
+        loaderRow.setAlignment(Pos.CENTER_LEFT);
+        VBox filterRow = new VBox(8, loaderRow, instanceStatusChips);
+        filterRow.setAlignment(Pos.CENTER_LEFT);
+        filterRow.getStyleClass().add("filter-toolbar");
 
         instanceCards = new FlowPane();
         instanceCards.setHgap(16);
         instanceCards.setVgap(16);
-        instanceCards.setPadding(new Insets(2, 0, 24, 0));
+        instanceCards.setPadding(new Insets(4, 0, 24, 0));
         instanceCards.getStyleClass().add("cards-flow");
 
         instancesScroll = new ScrollPane(instanceCards);
@@ -1000,14 +1827,9 @@ public class MainView {
         instancesScroll.getStyleClass().add("cards-scroll");
         VBox.setVgrow(instancesScroll, Priority.ALWAYS);
 
-        VBox content = new VBox(16, topRow, instancesScroll);
-        HBox.setHgrow(content, Priority.ALWAYS);
-
-        HBox layout = new HBox(20, filters, content);
-        HBox.setHgrow(content, Priority.ALWAYS);
-
-        VBox view = new VBox(0, layout);
-        view.setPadding(new Insets(18, 24, 18, 24));
+        VBox view = new VBox(16, topRow, filterRow, instancesScroll);
+        view.setPadding(new Insets(24, 28, 18, 28));
+        view.getStyleClass().add("page-view");
         VBox.setVgrow(view, Priority.ALWAYS);
         return view;
     }
@@ -1059,11 +1881,10 @@ public class MainView {
         ToggleButton chip = new ToggleButton();
         chip.setContentDisplay(javafx.scene.control.ContentDisplay.GRAPHIC_ONLY);
         chip.setGraphic(content);
-        chip.getStyleClass().add("nav-item");
+        chip.getStyleClass().add("filter-chip");
         chip.setToggleGroup(instanceFilterGroup);
         chip.setUserData(loader);
         chip.setSelected(loader == null);
-        chip.setMaxWidth(Double.MAX_VALUE);
         chip.setAlignment(Pos.CENTER_LEFT);
         chip.setOnAction(e -> {
             // Фильтр с одиночным выбором не бывает пустым: повторный клик
@@ -1076,6 +1897,53 @@ public class MainView {
             refreshInstanceCards();
         });
         return chip;
+    }
+
+    /** Чип статуса сборки: «Все / Не запускались / Запускались / Ошибка / Запущены». */
+    private ToggleButton makeInstanceStatusChip(String text,
+                                                InstanceStatus status) {
+        long count = moddedProfiles.stream()
+                .filter(p -> matchesStatus(p, status)).count();
+        Label nameLabel = new Label(text);
+        nameLabel.setMouseTransparent(true);
+        Label countBadge = new Label(String.valueOf(count));
+        countBadge.getStyleClass().add("count-badge");
+        countBadge.setMouseTransparent(true);
+        HBox content = new HBox(7, nameLabel, countBadge);
+        content.setAlignment(Pos.CENTER_LEFT);
+
+        ToggleButton chip = new ToggleButton();
+        chip.setContentDisplay(javafx.scene.control.ContentDisplay.GRAPHIC_ONLY);
+        chip.setGraphic(content);
+        chip.getStyleClass().add("filter-chip");
+        chip.setToggleGroup(instanceStatusFilterGroup);
+        chip.setUserData(status);
+        chip.setSelected(status == InstanceStatus.ANY);
+        chip.setOnAction(e -> {
+            if (!chip.isSelected()) {
+                chip.setSelected(true);
+                return;
+            }
+            instanceStatusFilter = (InstanceStatus) chip.getUserData();
+            refreshInstanceCards();
+        });
+        return chip;
+    }
+
+    private void addInstanceStatusChip(String text, InstanceStatus status) {
+        instanceStatusChips.getChildren().add(
+                makeInstanceStatusChip(text, status));
+    }
+
+    /** Совпадает ли сборка с выбранным статусом. */
+    private boolean matchesStatus(ModdedProfile profile, InstanceStatus status) {
+        return switch (status) {
+            case ANY -> true;
+            case NEVER -> profile.lastPlayedTime().isEmpty();
+            case PLAYED -> profile.lastPlayedTime().isPresent();
+            case FAILED -> profile.id().equals(lastFailedProfileId);
+            case RUNNING -> profile.id().equals(launchingProfileId);
+        };
     }
 
     private void addInstanceFilterChip(String text, ModLoaderType loader) {
@@ -1098,7 +1966,36 @@ public class MainView {
         }
         instanceFilterChips.getChildren().setAll(chips);
         instanceLoaderFilter = keep;
+
+        if (instanceStatusChips != null) {
+            InstanceStatus keepStatus = instanceStatusFilter;
+            instanceStatusFilterGroup = new ToggleGroup();
+            List<ToggleButton> statusChips = new ArrayList<>();
+            statusChips.add(makeInstanceStatusChip(
+                    Lang.tr("status.any"), InstanceStatus.ANY));
+            statusChips.add(makeInstanceStatusChip(
+                    Lang.tr("status.never"), InstanceStatus.NEVER));
+            statusChips.add(makeInstanceStatusChip(
+                    Lang.tr("status.played"), InstanceStatus.PLAYED));
+            statusChips.add(makeInstanceStatusChip(
+                    Lang.tr("status.failed"), InstanceStatus.FAILED));
+            statusChips.add(makeInstanceStatusChip(
+                    Lang.tr("status.running"), InstanceStatus.RUNNING));
+            instanceStatusChips.getChildren().setAll(statusChips);
+            instanceStatusFilter = keepStatus;
+            syncInstanceStatusChips();
+        }
         syncInstanceFilterChips();
+    }
+
+    /** Отражает {@link #instanceStatusFilter} в чипах статуса. */
+    private void syncInstanceStatusChips() {
+        if (instanceStatusChips == null) return;
+        for (var node : instanceStatusChips.getChildren()) {
+            if (node instanceof ToggleButton chip) {
+                chip.setSelected(chip.getUserData() == instanceStatusFilter);
+            }
+        }
     }
 
     /**
@@ -1107,38 +2004,54 @@ public class MainView {
      */
     private void showView(View view) {
         currentView = view;
-        instancesView.setVisible(view == View.INSTANCES);
-        instancesView.setManaged(view == View.INSTANCES);
-        profilesView.setVisible(view == View.PROFILES);
-        profilesView.setManaged(view == View.PROFILES);
-        serverView.setVisible(view == View.SERVER);
-        serverView.setManaged(view == View.SERVER);
-        importView.setVisible(view == View.IMPORT);
-        importView.setManaged(view == View.IMPORT);
-        createView.setVisible(view == View.CREATE);
-        createView.setManaged(view == View.CREATE);
-        settingsView.setVisible(view == View.SETTINGS);
-        settingsView.setManaged(view == View.SETTINGS);
+        setViewVisible(homeView, view == View.HOME);
+        setViewVisible(instancesView, view == View.INSTANCES);
+        setViewVisible(modsView, view == View.MODS);
+        setViewVisible(resourcePacksView, view == View.RESOURCEPACKS);
+        setViewVisible(profilesView, view == View.PROFILES);
+        setViewVisible(serverView, view == View.SERVER);
+        setViewVisible(importView, view == View.IMPORT);
+        setViewVisible(createView, view == View.CREATE);
+        setViewVisible(settingsView, view == View.SETTINGS);
+
         for (Button tab : headerTabs) {
             boolean active = tab.getUserData() == view;
             if (active) {
-                if (!tab.getStyleClass().contains("header-tab-active")) {
-                    tab.getStyleClass().add("header-tab-active");
+                if (!tab.getStyleClass().contains("sidebar-nav-item-active")) {
+                    tab.getStyleClass().add("sidebar-nav-item-active");
                 }
             } else {
-                tab.getStyleClass().remove("header-tab-active");
+                tab.getStyleClass().remove("sidebar-nav-item-active");
+            }
+        }
+        if (mainBackdrop != null) {
+            mainBackdrop.setVisible(view == View.HOME);
+        }
+        if (mainTopbar != null) {
+            mainTopbar.getStyleClass().remove("main-topbar-home");
+            if (view == View.HOME) {
+                mainTopbar.getStyleClass().add("main-topbar-home");
             }
         }
         // Плавное появление страницы (быстрый fade, не мешает работе)
         animateViewIn(switch (view) {
+            case HOME -> homeView;
             case INSTANCES -> instancesView;
+            case MODS -> modsView;
+            case RESOURCEPACKS -> resourcePacksView;
             case PROFILES -> profilesView;
             case SERVER -> serverView;
             case IMPORT -> importView;
             case CREATE -> createView;
             case SETTINGS -> settingsView;
         });
-        if (view == View.INSTANCES) {
+        if (view == View.HOME) {
+            refreshHomeView();
+            if (homeScroll != null) {
+                homeScroll.setVvalue(0);
+                Platform.runLater(() -> homeScroll.setVvalue(0));
+            }
+        } else if (view == View.INSTANCES) {
             refreshInstanceCards();
         } else if (view == View.PROFILES) {
             refreshProfilesView();
@@ -1147,7 +2060,13 @@ public class MainView {
         } else if (view == View.SETTINGS) {
             refreshSettingsView();
         }
-        // IMPORT/CREATE — статичные виды без фоновых обновлений
+        // IMPORT/CREATE/MODS/RESOURCEPACKS — статичные виды
+    }
+
+    private static void setViewVisible(javafx.scene.Node node, boolean visible) {
+        if (node == null) return;
+        node.setVisible(visible);
+        node.setManaged(visible);
     }
 
     /** Быстрое затухание вида: opacity 0 → 1 за 130 мс. */
@@ -1205,7 +2124,9 @@ public class MainView {
         // После установки новой сборки показываем «Все»: карточка
         // точно видна независимо от того, какие чипы фильтра стояли
         instanceLoaderFilter = null;
+        instanceStatusFilter = InstanceStatus.ANY;
         syncInstanceFilterChips();
+        syncInstanceStatusChips();
         if (!instanceSearchField.getText().isEmpty()) {
             instanceSearchField.clear();
         }
@@ -1323,6 +2244,9 @@ public class MainView {
         for (ModdedProfile p : moddedProfiles) {
             if (instanceLoaderFilter != null
                     && p.loaderType() != instanceLoaderFilter) {
+                continue;
+            }
+            if (!matchesStatus(p, instanceStatusFilter)) {
                 continue;
             }
             if (!instanceSearchText.isEmpty()) {
@@ -1498,43 +2422,41 @@ public class MainView {
         banner.getStyleClass().addAll("instance-banner",
                 accentClass(profile.loaderType()));
 
-        // Логотип загрузчика по центру: официальный PNG (Prism Launcher),
-        // при недоступности ресурса — текстовый фолбэк (V / Fb / Fo / N / Q)
-        javafx.scene.Node logo;
-        ImageView loaderIcon = loaderImage(profile.loaderType());
-        if (loaderIcon != null) {
-            logo = loaderIcon;
-            StackPane.setAlignment(loaderIcon, Pos.CENTER);
-        } else {
-            Label fallback = new Label(iconText(profile.loaderType()));
-            fallback.getStyleClass().add("instance-banner-logo");
-            StackPane.setAlignment(fallback, Pos.CENTER);
-            logo = fallback;
+        // Обложка: своя картинка сборки или сгенерированный фон по загрузчику
+        Path custom = customInstanceIcon(profile);
+        Image image = custom != null ? loadImage(custom.toUri().toString())
+                : image("/images/covers/" + coverName(profile) + ".png");
+        if (image != null && !image.isError()) {
+            ImageView cover = new ImageView(image);
+            cover.setManaged(false);
+            cover.setPreserveRatio(false);
+            cover.fitWidthProperty().bind(banner.widthProperty());
+            cover.fitHeightProperty().bind(banner.heightProperty());
+            Rectangle clip = new Rectangle();
+            clip.widthProperty().bind(banner.widthProperty());
+            clip.heightProperty().bind(banner.heightProperty());
+            clip.setArcWidth(20);
+            clip.setArcHeight(20);
+            cover.setClip(clip);
+            banner.getChildren().add(cover);
         }
 
-        // Логотип по центру оверлеем: показывает и под картинкой
-        // (поверх затемнения), скрывается при отсутствии картинки
-        Path custom = customInstanceIcon(profile);
-        if (custom != null) {
-            try {
-                Image image = new Image(custom.toUri().toString());
-                if (!image.isError()) {
-                    banner.setBackground(new Background(new BackgroundImage(
-                            image,
-                            BackgroundRepeat.NO_REPEAT,
-                            BackgroundRepeat.NO_REPEAT,
-                            BackgroundPosition.CENTER,
-                            new BackgroundSize(100, 100, true, true,
-                                    false, true))));
-                } else {
-                    banner.getChildren().add(logo);
-                }
-            } catch (Exception ignored) {
-                banner.getChildren().add(logo);
-            }
+        // Логотип загрузчика — маленьким бейджем в левом нижнем углу
+        ImageView loaderIcon = loaderImage(profile.loaderType());
+        StackPane badge = new StackPane();
+        badge.getStyleClass().add("banner-loader-badge");
+        if (loaderIcon != null) {
+            loaderIcon.setFitWidth(20);
+            loaderIcon.setFitHeight(20);
+            badge.getChildren().add(loaderIcon);
         } else {
-            banner.getChildren().add(logo);
+            Label fallback = new Label(iconText(profile.loaderType()));
+            fallback.getStyleClass().add("banner-badge-text");
+            badge.getChildren().add(fallback);
         }
+        StackPane.setAlignment(badge, Pos.BOTTOM_LEFT);
+        StackPane.setMargin(badge, new Insets(8));
+        banner.getChildren().add(badge);
 
         // Быстрые действия в углу обложки: 📁 папка игры + ⚙ настройки
         HBox quick = new HBox(4);
@@ -1564,7 +2486,12 @@ public class MainView {
     private Path customInstanceIcon(ModdedProfile profile) {
         try {
             Path dir = buildRepository.resolveGameDir(profile);
-            for (String name : List.of("icon.png", "icon.jpg", "pack.png")) {
+            // Приоритет: своя иконка игрока → картинка из сборки → загрузчик
+            for (String name : List.of(
+                    "launcher-icon.png", "launcher-icon.jpg",
+                    "launcher-icon.jpeg",
+                    "icon.png", "icon.jpg", "icon.jpeg",
+                    "pack.png", "resources/icon.png")) {
                 Path candidate = dir.resolve(name);
                 if (Files.isRegularFile(candidate)) {
                     return candidate;
@@ -1593,7 +2520,7 @@ public class MainView {
         }
         try {
             Path target = buildRepository.resolveGameDir(profile)
-                    .resolve("icon.png");
+                    .resolve("launcher-icon.png");
             Files.createDirectories(target.getParent());
             Files.copy(file.toPath(), target,
                     java.nio.file.StandardCopyOption.REPLACE_EXISTING);
@@ -2209,26 +3136,61 @@ public class MainView {
     private void applyLanguage() {
         for (Button tab : headerTabs) {
             Object data = tab.getUserData();
-            if (data == View.PROFILES || data == View.SETTINGS) {
-                tab.setTooltip(new Tooltip(Lang.tr(data == View.PROFILES
-                        ? "nav.profiles" : "nav.settings")));
+            if (!(data instanceof View view)) continue;
+            String key = switch (view) {
+                case HOME -> "nav.home";
+                case INSTANCES -> "nav.builds";
+                case MODS -> "nav.mods";
+                case RESOURCEPACKS -> "nav.resourcepacks";
+                case PROFILES -> "nav.profiles";
+                case SERVER -> "nav.catalog";
+                case IMPORT -> "nav.import";
+                case CREATE -> "nav.create";
+                case SETTINGS -> "nav.settings";
+            };
+            tab.setTooltip(new Tooltip(Lang.tr(key)));
+            if (tab.getGraphic() instanceof HBox box) {
+                for (javafx.scene.Node node : box.getChildren()) {
+                    if (node instanceof Label label
+                            && label.getStyleClass()
+                                    .contains("sidebar-nav-text")) {
+                        label.setText(Lang.tr(key));
+                    }
+                }
             } else {
-                tab.setText(switch ((View) data) {
-                    case INSTANCES -> Lang.tr("nav.library");
-                    case SERVER -> Lang.tr("nav.catalog");
-                    case IMPORT -> Lang.tr("nav.import");
-                    case CREATE -> Lang.tr("nav.create");
-                    case PROFILES, SETTINGS -> tab.getText();
-                });
+                tab.setText(Lang.tr(key));
             }
         }
-        instanceSearchField.setPromptText(Lang.tr("search.instances"));
-        accountCombo.setPromptText(Lang.tr("account.none"));
-        addAccountButton.setText(Lang.tr("account.add"));
-        addAccountButton.setTooltip(new Tooltip(Lang.tr("account.add.tip")));
+        if (instanceSearchField != null) {
+            instanceSearchField.setPromptText(Lang.tr("search.instances"));
+        }
+        if (globalSearchField != null) {
+            globalSearchField.setPromptText(Lang.tr("search.global"));
+        }
+        if (accountCombo != null) {
+            accountCombo.setPromptText(Lang.tr("account.none"));
+        }
+        if (addAccountButton != null) {
+            addAccountButton.setText(Lang.tr("account.add"));
+            addAccountButton.setTooltip(new Tooltip(Lang.tr("account.add.tip")));
+        }
         rebuildInstanceFilterChips();
         updateFooterVersion();
         refreshAccounts();
+        updateSidebarAccount();
+        if (sidebarProfilesButton != null) {
+            sidebarProfilesButton.setText(
+                    "\uD83D\uDC64  " + Lang.tr("nav.profiles"));
+        }
+        if (viewStack != null && homeView != null) {
+            VBox oldHome = homeView;
+            VBox freshHome = buildHomeView();
+            int index = viewStack.getChildren().indexOf(oldHome);
+            if (index >= 0) {
+                viewStack.getChildren().set(index, freshHome);
+            }
+            homeView = freshHome;
+        }
         showView(currentView);
         refreshSettingsView();
     }
@@ -3931,6 +4893,7 @@ public class MainView {
         if (selectedProfile != null) {
             updateAvatar(selectedProfile);
         }
+        updateSidebarAccount();
     }
 
     /** Единая точка входа: одна кнопка открывает диалог, где пользователь выбирает Offline или Ely.by. */
@@ -4167,6 +5130,9 @@ public class MainView {
                 selectedInstanceId = null;
             }
             refreshInstanceCards();
+            if (homeBuildsFlow != null) {
+                refreshHomeView();
+            }
         } catch (IOException e) {
             statusLabel.setText(
                     Lang.tr("instances.load.failed", e.getMessage()));
