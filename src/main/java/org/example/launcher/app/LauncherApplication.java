@@ -69,11 +69,11 @@ public class LauncherApplication extends Application {
 
         MainView view = new MainView(context);
 
-        Scene scene = new Scene(view.getView(), 1360, 820);
+        Scene scene = new Scene(view.getView(), 1648, 928);
         ThemeManager.apply(scene);
 
         stage.initStyle(javafx.stage.StageStyle.UNDECORATED);
-        stage.setTitle("MDD Launcher");
+        stage.setTitle("DKanter Launcher");
         stage.setMinWidth(1100);
         stage.setMinHeight(700);
         stage.setScene(scene);
