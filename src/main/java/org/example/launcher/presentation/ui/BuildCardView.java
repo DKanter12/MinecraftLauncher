@@ -29,9 +29,9 @@ public final class BuildCardView extends StackPane {
                          Runnable onOpenFolder) {
         setUserData(id);
         getStyleClass().add("build-card");
-        setMinHeight(184);
-        setPrefHeight(184);
-        setMaxHeight(184);
+        setMinHeight(196);
+        setPrefHeight(196);
+        setMaxHeight(196);
         if (selected) {
             getStyleClass().add("build-card-selected");
         }
@@ -112,16 +112,18 @@ public final class BuildCardView extends StackPane {
         HBox.setHgrow(text, Priority.ALWAYS);
 
         Button play = new Button();
-        play.setGraphic(Icons.of("play", 17, Color.web("#0B1A12")));
+        play.setGraphic(Icons.of("play", 16, Color.web("#0B1A12")));
         play.getStyleClass().add("build-play");
-        play.setMinSize(48, 48);
-        play.setPrefSize(48, 48);
-        play.setMaxSize(48, 48);
+        play.setMinSize(46, 46);
+        play.setPrefSize(46, 46);
+        play.setMaxSize(46, 46);
         play.setTooltip(new Tooltip(Lang.tr("button.play")));
         play.setOnAction(e -> {
             if (onPlay != null) onPlay.run();
         });
         play.setOnMouseClicked(e -> e.consume());
+        play.setOnMouseEntered(e -> animatePlay(play, 1.08));
+        play.setOnMouseExited(e -> animatePlay(play, 1.0));
 
         HBox bottom = new HBox(12, text, play);
         bottom.setAlignment(Pos.BOTTOM_LEFT);
@@ -147,6 +149,14 @@ public final class BuildCardView extends StackPane {
     private void animateScale(double target) {
         ScaleTransition transition = new ScaleTransition(
                 Duration.millis(160), this);
+        transition.setToX(target);
+        transition.setToY(target);
+        transition.play();
+    }
+
+    private void animatePlay(Button play, double target) {
+        ScaleTransition transition = new ScaleTransition(
+                Duration.millis(130), play);
         transition.setToX(target);
         transition.setToY(target);
         transition.play();

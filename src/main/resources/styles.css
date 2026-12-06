@@ -185,18 +185,18 @@
 
 .footer {
     -fx-background-color: #101214;
-    -fx-border-color: #24292E transparent transparent transparent;
+    -fx-border-color: #1E2327 transparent transparent transparent;
     -fx-border-width: 1 0 0 0;
-    -fx-padding: 7 20 7 20;
+    -fx-padding: 8 20 8 20;
 }
 
 .status-label {
-    -fx-text-fill: #A4ABB3;
-    -fx-font-size: 12px;
+    -fx-text-fill: #9BA2AA;
+    -fx-font-size: 11.5px;
 }
 
 .footer-version {
-    -fx-text-fill: #737B84;
+    -fx-text-fill: #6E7680;
     -fx-font-size: 11px;
 }
 
@@ -2977,21 +2977,22 @@
 }
 
 .sidebar-brand-icon {
-    -fx-background-color: linear-gradient(to bottom right, #4BE08D, #25AC62);
+    -fx-background-color: linear-gradient(to bottom right, #43D383, #229E5B);
     -fx-background-radius: 13;
-    -fx-border-color: rgba(101, 233, 154, 0.5);
+    -fx-border-color: rgba(101, 233, 154, 0.38);
     -fx-border-radius: 13;
-    -fx-effect: dropshadow(gaussian, rgba(53, 209, 123, 0.38), 14, 0.22, 0, 3);
+    -fx-effect: dropshadow(gaussian, rgba(53, 209, 123, 0.24), 12, 0.18, 0, 3);
 }
 
 .sidebar-brand-name {
-    -fx-text-fill: #F2F4F5;
-    -fx-font-size: 20px;
+    -fx-text-fill: #F5F7F8;
+    -fx-font-size: 21px;
     -fx-font-weight: 800;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.35), 6, 0.2, 0, 1);
 }
 
 .sidebar-brand-sub {
-    -fx-text-fill: #35D17B;
+    -fx-text-fill: #3FCC7B;
     -fx-font-size: 9.5px;
     -fx-font-weight: bold;
 }
@@ -3036,12 +3037,11 @@
 
 .sidebar-nav-pill {
     -fx-background-color: linear-gradient(to right,
-        rgba(53, 209, 123, 0.20), rgba(53, 209, 123, 0.07));
+        rgba(53, 209, 123, 0.15), rgba(53, 209, 123, 0.045));
     -fx-background-radius: 12;
-    -fx-border-color: transparent transparent transparent #35D17B;
+    -fx-border-color: transparent transparent transparent #2FBA6C;
     -fx-border-width: 0 0 0 3;
     -fx-border-radius: 12;
-    -fx-effect: innershadow(gaussian, rgba(53, 209, 123, 0.12), 10, 0.2, 0, 0);
 }
 
 .sidebar-nav-text {
@@ -3134,14 +3134,14 @@
 }
 
 .search-box {
-    -fx-background-color: #1B1E22;
+    -fx-background-color: #1C2024;
     -fx-background-radius: 12;
     -fx-border-color: #2A3035;
     -fx-border-radius: 12;
-    -fx-padding: 0 13 0 13;
-    -fx-min-height: 40;
-    -fx-pref-height: 40;
-    -fx-max-height: 40;
+    -fx-padding: 0 14 0 14;
+    -fx-min-height: 44;
+    -fx-pref-height: 44;
+    -fx-max-height: 44;
 }
 
 .search-box:hover {
@@ -3153,18 +3153,18 @@
 }
 
 .search-icon {
-    -fx-opacity: 0.9;
+    -fx-opacity: 1;
 }
 
 .global-search {
     -fx-background-color: transparent;
     -fx-text-fill: #F2F4F5;
-    -fx-prompt-text-fill: #737B84;
+    -fx-prompt-text-fill: #838B93;
     -fx-background-radius: 0;
     -fx-border-color: transparent;
     -fx-border-radius: 0;
     -fx-padding: 0;
-    -fx-font-size: 12.5px;
+    -fx-font-size: 13px;
 }
 
 .global-search:focused {
@@ -3277,27 +3277,28 @@
 
 .home-hero {
     -fx-background-color: #121518;
-    -fx-background-radius: 22;
-    -fx-border-color: rgba(72, 83, 92, 0.55);
-    -fx-border-radius: 22;
-    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.5), 28, 0.18, 0, 10);
+    -fx-background-radius: 20;
+    -fx-border-color: rgba(72, 83, 92, 0.45);
+    -fx-border-radius: 20;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.45), 24, 0.16, 0, 8);
 }
 
 .home-hero-shade {
-    -fx-background-radius: 22;
+    -fx-background-radius: 20;
     -fx-background-color:
         linear-gradient(to right,
-            rgba(8, 10, 12, 0.84) 0%,
-            rgba(8, 10, 12, 0.55) 32%,
-            rgba(8, 10, 12, 0.10) 60%,
-            rgba(8, 10, 12, 0.0) 100%),
+            rgba(8, 10, 12, 0.86) 0%,
+            rgba(8, 10, 12, 0.62) 28%,
+            rgba(8, 10, 12, 0.26) 55%,
+            rgba(8, 10, 12, 0.38) 82%,
+            rgba(8, 10, 12, 0.54) 100%),
         linear-gradient(to top,
-            rgba(12, 14, 16, 0.90) 0%,
-            rgba(12, 14, 16, 0.40) 13%,
-            rgba(12, 14, 16, 0.0) 42%),
+            rgba(12, 14, 16, 0.82) 0%,
+            rgba(12, 14, 16, 0.30) 18%,
+            rgba(12, 14, 16, 0.0) 50%),
         linear-gradient(to bottom,
-            rgba(12, 14, 16, 0.30) 0%,
-            rgba(12, 14, 16, 0.0) 22%);
+            rgba(12, 14, 16, 0.34) 0%,
+            rgba(12, 14, 16, 0.0) 26%);
 }
 
 .home-hero-row {
@@ -3305,7 +3306,7 @@
 }
 
 .home-hero-text {
-    -fx-padding: 2 0 0 0;
+    -fx-padding: 0;
 }
 
 .hero-featured-slot {
@@ -3314,7 +3315,7 @@
 
 .hero-eyebrow {
     -fx-text-fill: #65E99A;
-    -fx-font-size: 11.5px;
+    -fx-font-size: 11px;
     -fx-font-weight: bold;
     -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.7), 6, 0.3, 0, 1);
 }
@@ -3327,7 +3328,7 @@
 }
 
 .hero-subtitle {
-    -fx-text-fill: #CDD3D8;
+    -fx-text-fill: #C9CFD5;
     -fx-font-size: 14px;
     -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.6), 8, 0.2, 0, 1);
 }
@@ -3339,74 +3340,74 @@
 /* ------------------------------ Featured card ------------------------------ */
 
 .featured-card {
-    -fx-background-color: rgba(15, 18, 21, 0.84);
-    -fx-background-radius: 18;
-    -fx-border-color: rgba(255, 255, 255, 0.14);
-    -fx-border-radius: 18;
-    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.45), 22, 0.22, 0, 8);
+    -fx-background-color: rgba(15, 18, 21, 0.86);
+    -fx-background-radius: 16;
+    -fx-border-color: rgba(255, 255, 255, 0.12);
+    -fx-border-radius: 16;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.42), 20, 0.2, 0, 7);
 }
 
 .featured-art {
-    -fx-background-color: rgba(255, 255, 255, 0.06);
-    -fx-background-radius: 16;
-    -fx-border-color: rgba(255, 255, 255, 0.10);
-    -fx-border-radius: 16;
+    -fx-background-color: rgba(255, 255, 255, 0.05);
+    -fx-background-radius: 14;
+    -fx-border-color: rgba(255, 255, 255, 0.09);
+    -fx-border-radius: 14;
 }
 
 .featured-name {
     -fx-text-fill: #F7F9FA;
-    -fx-font-size: 21px;
+    -fx-font-size: 19px;
     -fx-font-weight: 800;
 }
 
 .featured-badge {
-    -fx-background-color: rgba(53, 209, 123, 0.18);
-    -fx-text-fill: #65E99A;
+    -fx-background-color: rgba(53, 209, 123, 0.12);
+    -fx-text-fill: #75E8A6;
     -fx-background-radius: 7;
-    -fx-padding: 3 9 3 9;
-    -fx-font-size: 11px;
+    -fx-padding: 3 8 3 8;
+    -fx-font-size: 10.5px;
     -fx-font-weight: bold;
 }
 
 .featured-info {
-    -fx-text-fill: #A4ABB3;
-    -fx-font-size: 13px;
+    -fx-text-fill: #B7BEC5;
+    -fx-font-size: 12.5px;
 }
 
 .featured-choose {
-    -fx-background-color: rgba(255, 255, 255, 0.08);
+    -fx-background-color: rgba(255, 255, 255, 0.07);
     -fx-background-radius: 10;
-    -fx-min-width: 32;
-    -fx-min-height: 32;
-    -fx-pref-width: 32;
-    -fx-pref-height: 32;
+    -fx-min-width: 30;
+    -fx-min-height: 30;
+    -fx-pref-width: 30;
+    -fx-pref-height: 30;
     -fx-padding: 0;
     -fx-cursor: hand;
 }
 
 .featured-choose:hover {
-    -fx-background-color: rgba(255, 255, 255, 0.14);
+    -fx-background-color: rgba(255, 255, 255, 0.13);
 }
 
 .featured-divider {
-    -fx-background-color: rgba(255, 255, 255, 0.09);
+    -fx-background-color: rgba(255, 255, 255, 0.08);
     -fx-min-height: 1;
     -fx-pref-height: 1;
     -fx-max-height: 1;
 }
 
 .featured-play {
-    -fx-background-color: linear-gradient(to bottom, #4BE08D, #35D17B);
-    -fx-background-radius: 14;
-    -fx-border-color: rgba(101, 233, 154, 0.6);
-    -fx-border-radius: 14;
+    -fx-background-color: linear-gradient(to bottom, #3EDD86, #2FC46F);
+    -fx-background-radius: 12;
+    -fx-border-color: rgba(101, 233, 154, 0.28);
+    -fx-border-radius: 12;
     -fx-cursor: hand;
-    -fx-effect: dropshadow(gaussian, rgba(53, 209, 123, 0.38), 16, 0.22, 0, 4);
+    -fx-effect: dropshadow(gaussian, rgba(53, 209, 123, 0.18), 10, 0.16, 0, 3);
 }
 
 .featured-play:hover {
-    -fx-background-color: linear-gradient(to bottom, #65E99A, #3EDD86);
-    -fx-effect: dropshadow(gaussian, rgba(53, 209, 123, 0.5), 20, 0.25, 0, 5);
+    -fx-background-color: linear-gradient(to bottom, #4BE08D, #35D17B);
+    -fx-effect: dropshadow(gaussian, rgba(53, 209, 123, 0.26), 14, 0.2, 0, 4);
 }
 
 .featured-play:pressed {
@@ -3415,21 +3416,21 @@
 
 .featured-play-text {
     -fx-text-fill: #0B1A12;
-    -fx-font-size: 17px;
+    -fx-font-size: 16px;
     -fx-font-weight: 800;
 }
 
 .featured-settings {
-    -fx-background-color: rgba(255, 255, 255, 0.07);
-    -fx-background-radius: 14;
-    -fx-border-color: rgba(255, 255, 255, 0.13);
-    -fx-border-radius: 14;
+    -fx-background-color: rgba(255, 255, 255, 0.06);
+    -fx-background-radius: 12;
+    -fx-border-color: rgba(255, 255, 255, 0.12);
+    -fx-border-radius: 12;
     -fx-cursor: hand;
 }
 
 .featured-settings:hover {
-    -fx-background-color: rgba(255, 255, 255, 0.13);
-    -fx-border-color: rgba(255, 255, 255, 0.24);
+    -fx-background-color: rgba(255, 255, 255, 0.12);
+    -fx-border-color: rgba(255, 255, 255, 0.22);
 }
 
 .featured-progress {
@@ -3471,50 +3472,49 @@
 .build-card-selected {
     -fx-border-color: #35D17B;
     -fx-border-width: 1.5;
-    -fx-effect: dropshadow(gaussian, rgba(53, 209, 123, 0.26), 20, 0.18, 0, 5);
+    -fx-effect: dropshadow(gaussian, rgba(53, 209, 123, 0.16), 16, 0.15, 0, 4);
 }
 
 .build-top-shade {
     -fx-background-radius: 16;
     -fx-background-color: linear-gradient(to bottom,
-        rgba(8, 10, 12, 0.55) 0%,
+        rgba(8, 10, 12, 0.50) 0%,
         rgba(8, 10, 12, 0.0) 34%);
 }
 
 .build-shade {
     -fx-background-radius: 16;
     -fx-background-color: linear-gradient(to top,
-        rgba(8, 10, 12, 0.92) 0%,
-        rgba(8, 10, 12, 0.55) 30%,
-        rgba(8, 10, 12, 0.08) 62%,
+        rgba(8, 10, 12, 0.86) 0%,
+        rgba(8, 10, 12, 0.46) 32%,
+        rgba(8, 10, 12, 0.06) 64%,
         rgba(8, 10, 12, 0.0) 100%);
 }
 
 .build-selected-tint {
     -fx-background-radius: 16;
     -fx-background-color: linear-gradient(to top right,
-        rgba(53, 209, 123, 0.14) 0%,
-        rgba(53, 209, 123, 0.02) 55%);
+        rgba(53, 209, 123, 0.10) 0%,
+        rgba(53, 209, 123, 0.015) 55%);
 }
 
 .build-selected-stripe {
     -fx-background-color: #35D17B;
     -fx-background-radius: 4 0 0 4;
-    -fx-min-width: 4;
-    -fx-pref-width: 4;
-    -fx-max-width: 4;
-    -fx-effect: dropshadow(gaussian, rgba(53, 209, 123, 0.65), 10, 0.4, 0, 0);
+    -fx-min-width: 3;
+    -fx-pref-width: 3;
+    -fx-max-width: 3;
 }
 
 .build-loader-badge {
-    -fx-background-color: rgba(8, 10, 12, 0.62);
-    -fx-border-color: rgba(255, 255, 255, 0.12);
-    -fx-border-radius: 6;
+    -fx-background-color: rgba(8, 10, 12, 0.58);
+    -fx-border-color: rgba(255, 255, 255, 0.10);
+    -fx-border-radius: 5;
     -fx-border-width: 1;
-    -fx-text-fill: #EDF0F2;
-    -fx-background-radius: 6;
-    -fx-padding: 3 8 3 8;
-    -fx-font-size: 10px;
+    -fx-text-fill: #E3E7EA;
+    -fx-background-radius: 5;
+    -fx-padding: 2 7 2 7;
+    -fx-font-size: 9.5px;
     -fx-font-weight: bold;
 }
 
@@ -3551,55 +3551,59 @@
 }
 
 .build-play {
-    -fx-background-color: linear-gradient(to bottom, #4BE08D, #35D17B);
+    -fx-background-color: linear-gradient(to bottom, #3EDD86, #2FC46F);
     -fx-background-radius: 999;
-    -fx-border-color: rgba(101, 233, 154, 0.65);
+    -fx-border-color: rgba(101, 233, 154, 0.30);
     -fx-border-radius: 999;
     -fx-border-width: 1;
     -fx-padding: 0;
     -fx-cursor: hand;
-    -fx-effect: dropshadow(gaussian, rgba(53, 209, 123, 0.4), 10, 0.25, 0, 2);
+    -fx-effect: dropshadow(gaussian, rgba(53, 209, 123, 0.18), 8, 0.2, 0, 2);
 }
 
 .build-play:hover {
-    -fx-background-color: linear-gradient(to bottom, #65E99A, #3EDD86);
-    -fx-effect: dropshadow(gaussian, rgba(53, 209, 123, 0.55), 14, 0.3, 0, 3);
+    -fx-background-color: linear-gradient(to bottom, #4BE08D, #35D17B);
+    -fx-border-color: rgba(101, 233, 154, 0.45);
+    -fx-effect: dropshadow(gaussian, rgba(53, 209, 123, 0.30), 11, 0.24, 0, 3);
+}
+
+.build-play:pressed {
+    -fx-background-color: linear-gradient(to bottom, #35D17B, #2AB86A);
 }
 
 /* ------------------------------ Friends widget ------------------------------ */
 
 .friends-widget {
-    -fx-background-color: rgba(18, 21, 24, 0.90);
-    -fx-background-radius: 18;
-    -fx-border-color: rgba(56, 64, 71, 0.95);
-    -fx-border-radius: 18;
-    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.42), 20, 0.2, 0, 6);
+    -fx-background-color: rgba(17, 20, 23, 0.92);
+    -fx-background-radius: 16;
+    -fx-border-color: rgba(58, 66, 73, 0.85);
+    -fx-border-radius: 16;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.38), 18, 0.18, 0, 5);
 }
 
 .friends-title {
     -fx-text-fill: #F2F4F5;
-    -fx-font-size: 15.5px;
+    -fx-font-size: 15px;
     -fx-font-weight: 800;
 }
 
 .friends-online-dot {
-    -fx-min-width: 8;
-    -fx-pref-width: 8;
-    -fx-max-width: 8;
-    -fx-min-height: 8;
-    -fx-pref-height: 8;
-    -fx-max-height: 8;
+    -fx-min-width: 7;
+    -fx-pref-width: 7;
+    -fx-max-width: 7;
+    -fx-min-height: 7;
+    -fx-pref-height: 7;
+    -fx-max-height: 7;
     -fx-background-color: #38D980;
     -fx-background-radius: 999;
-    -fx-effect: dropshadow(gaussian, rgba(56, 217, 128, 0.65), 7, 0.3, 0, 0);
 }
 
 .friends-rows {
-    -fx-padding: 2 0 2 0;
+    -fx-padding: 0;
 }
 
 .friend-row {
-    -fx-padding: 8 4 8 4;
+    -fx-padding: 7 4 7 4;
     -fx-background-radius: 10;
 }
 
@@ -3609,37 +3613,36 @@
 
 .friend-avatar {
     -fx-background-color: #202429;
-    -fx-background-radius: 12;
+    -fx-background-radius: 11;
 }
 
 .friend-presence {
-    -fx-min-width: 12;
-    -fx-pref-width: 12;
-    -fx-max-width: 12;
-    -fx-min-height: 12;
-    -fx-pref-height: 12;
-    -fx-max-height: 12;
+    -fx-min-width: 11;
+    -fx-pref-width: 11;
+    -fx-max-width: 11;
+    -fx-min-height: 11;
+    -fx-pref-height: 11;
+    -fx-max-height: 11;
     -fx-background-color: #38D980;
     -fx-background-radius: 999;
     -fx-border-color: #14171A;
     -fx-border-width: 2.5;
     -fx-border-radius: 999;
-    -fx-effect: dropshadow(gaussian, rgba(56, 217, 128, 0.55), 6, 0.3, 0, 0);
 }
 
 .friend-name {
     -fx-text-fill: #F2F4F5;
-    -fx-font-size: 14px;
+    -fx-font-size: 13.5px;
     -fx-font-weight: 700;
 }
 
 .friend-status {
-    -fx-text-fill: #A4ABB3;
-    -fx-font-size: 12px;
+    -fx-text-fill: #A7AEB6;
+    -fx-font-size: 11.5px;
 }
 
 .friends-separator {
-    -fx-background-color: rgba(255, 255, 255, 0.07);
+    -fx-background-color: rgba(255, 255, 255, 0.06);
     -fx-min-height: 1;
     -fx-pref-height: 1;
     -fx-max-height: 1;
@@ -3663,10 +3666,10 @@
 
 .friends-all {
     -fx-background-color: transparent;
-    -fx-text-fill: #65E99A;
+    -fx-text-fill: #66DE99;
     -fx-font-size: 12.5px;
     -fx-font-weight: bold;
-    -fx-padding: 5 0 5 0;
+    -fx-padding: 3 0 3 0;
     -fx-alignment: center-left;
     -fx-cursor: hand;
 }
@@ -3703,13 +3706,13 @@
 
 .news-title {
     -fx-text-fill: #F2F4F5;
-    -fx-font-size: 15.5px;
+    -fx-font-size: 17px;
     -fx-font-weight: 700;
 }
 
 .news-text {
     -fx-text-fill: #A4ABB3;
-    -fx-font-size: 12.5px;
+    -fx-font-size: 13px;
 }
 
 .news-date {
@@ -3718,26 +3721,26 @@
 }
 
 .news-nav {
-    -fx-background-color: transparent;
+    -fx-background-color: rgba(255, 255, 255, 0.04);
     -fx-background-radius: 8;
-    -fx-min-width: 26;
-    -fx-min-height: 26;
-    -fx-pref-width: 26;
-    -fx-pref-height: 26;
+    -fx-min-width: 28;
+    -fx-min-height: 28;
+    -fx-pref-width: 28;
+    -fx-pref-height: 28;
     -fx-padding: 0;
     -fx-cursor: hand;
 }
 
 .news-nav:hover {
-    -fx-background-color: rgba(255, 255, 255, 0.07);
+    -fx-background-color: rgba(255, 255, 255, 0.09);
 }
 
 .news-dots {
-    -fx-padding: 0 2 0 0;
+    -fx-padding: 0 4 0 0;
 }
 
 .news-dot {
-    -fx-background-color: #46505A;
+    -fx-background-color: #3F4952;
     -fx-background-radius: 999;
     -fx-min-width: 6;
     -fx-min-height: 6;
@@ -3749,13 +3752,13 @@
 }
 
 .news-dot:hover {
-    -fx-background-color: #6C7783;
+    -fx-background-color: #66717C;
 }
 
 .news-dot-active {
     -fx-background-color: #35D17B;
-    -fx-pref-width: 18;
-    -fx-min-width: 18;
+    -fx-pref-width: 16;
+    -fx-min-width: 16;
 }
 
 .quick-action-btn {
@@ -3764,13 +3767,13 @@
     -fx-border-color: #2C3239;
     -fx-border-radius: 12;
     -fx-alignment: center-left;
-    -fx-padding: 0 12 0 10;
+    -fx-padding: 0 14 0 11;
     -fx-cursor: hand;
 }
 
 .quick-action-btn:hover {
-    -fx-background-color: #262D33;
-    -fx-border-color: #3A4248;
+    -fx-background-color: #252B31;
+    -fx-border-color: #3B434A;
 }
 
 .quick-action-btn:pressed {
@@ -3778,9 +3781,9 @@
 }
 
 .quick-action-icon {
-    -fx-background-color: rgba(53, 209, 123, 0.12);
+    -fx-background-color: rgba(53, 209, 123, 0.09);
     -fx-background-radius: 9;
-    -fx-border-color: rgba(53, 209, 123, 0.16);
+    -fx-border-color: rgba(53, 209, 123, 0.13);
     -fx-border-radius: 9;
 }
 

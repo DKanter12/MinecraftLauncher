@@ -25,9 +25,7 @@ public final class FriendsWidget extends VBox {
         setMinWidth(288);
         setPrefWidth(300);
         setMaxWidth(316);
-        setMinHeight(320);
-        setPrefHeight(320);
-        setMaxHeight(320);
+        setMaxHeight(Region.USE_PREF_SIZE);
 
         Label title = new Label(Lang.tr("home.friends.online"));
         title.getStyleClass().add("friends-title");
@@ -55,18 +53,15 @@ public final class FriendsWidget extends VBox {
             if (onAllFriends != null) onAllFriends.run();
         });
 
-        Region grow = new Region();
-        VBox.setVgrow(grow, Priority.ALWAYS);
-
-        getChildren().addAll(header, rows, grow, all);
-        setSpacing(12);
-        setPadding(new Insets(18, 18, 16, 18));
+        getChildren().addAll(header, rows, all);
+        setSpacing(9);
+        setPadding(new Insets(16, 16, 14, 16));
     }
 
     private Region separator() {
         Region line = new Region();
         line.getStyleClass().add("friends-separator");
-        VBox.setMargin(line, new Insets(2, 0, 2, 58));
+        VBox.setMargin(line, new Insets(1, 0, 1, 52));
         return line;
     }
 
@@ -74,19 +69,19 @@ public final class FriendsWidget extends VBox {
                      String statusIcon) {
         Image image = UiImages.resource(avatarPath);
         ImageView avatar = new ImageView(image);
-        avatar.setFitWidth(48);
-        avatar.setFitHeight(48);
+        avatar.setFitWidth(44);
+        avatar.setFitHeight(44);
         avatar.setPreserveRatio(true);
         avatar.setSmooth(true);
-        Rectangle clip = new Rectangle(48, 48);
-        clip.setArcWidth(12);
-        clip.setArcHeight(12);
+        Rectangle clip = new Rectangle(44, 44);
+        clip.setArcWidth(11);
+        clip.setArcHeight(11);
         avatar.setClip(clip);
         StackPane avatarWrap = new StackPane(avatar);
         avatarWrap.getStyleClass().add("friend-avatar");
-        avatarWrap.setMinSize(50, 50);
-        avatarWrap.setPrefSize(50, 50);
-        avatarWrap.setMaxSize(50, 50);
+        avatarWrap.setMinSize(46, 46);
+        avatarWrap.setPrefSize(46, 46);
+        avatarWrap.setMaxSize(46, 46);
 
         Region presence = new Region();
         presence.getStyleClass().add("friend-presence");
@@ -105,7 +100,7 @@ public final class FriendsWidget extends VBox {
         text.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(text, Priority.ALWAYS);
 
-        HBox row = new HBox(12, avatarWrap, text);
+        HBox row = new HBox(11, avatarWrap, text);
         row.setAlignment(Pos.CENTER_LEFT);
         row.getStyleClass().add("friend-row");
         return row;

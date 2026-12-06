@@ -30,26 +30,28 @@ public final class FeaturedBuildCard extends StackPane {
                              Runnable onPlay, Runnable onSettings,
                              Runnable onChoose) {
         getStyleClass().add("featured-card");
-        setMinSize(600, 214);
-        setPrefSize(620, 214);
-        setMaxSize(660, 214);
+        setMinSize(600, 164);
+        setPrefSize(620, 164);
+        setMaxSize(660, 164);
 
         Image icon = art != null ? art
                 : UiImages.resource("/images/brand/grass-block.png");
         ImageView artView = new ImageView(icon);
-        artView.setFitWidth(76);
-        artView.setFitHeight(76);
+        artView.setFitWidth(60);
+        artView.setFitHeight(60);
         artView.setPreserveRatio(true);
         artView.setSmooth(true);
         StackPane artWrap = new StackPane(artView);
         artWrap.getStyleClass().add("featured-art");
-        artWrap.setMinSize(84, 84);
-        artWrap.setPrefSize(84, 84);
-        artWrap.setMaxSize(84, 84);
+        artWrap.setMinSize(66, 66);
+        artWrap.setPrefSize(66, 66);
+        artWrap.setMaxSize(66, 66);
 
         Label nameLabel = new Label(name);
         nameLabel.getStyleClass().add("featured-name");
         nameLabel.setMaxWidth(Double.MAX_VALUE);
+        nameLabel.setTextOverrun(javafx.scene.control.OverrunStyle.ELLIPSIS);
+        nameLabel.setTooltip(new Tooltip(name));
 
         HBox nameRow = new HBox(9, nameLabel);
         nameRow.setAlignment(Pos.CENTER_LEFT);
@@ -63,19 +65,19 @@ public final class FeaturedBuildCard extends StackPane {
         infoLabel.getStyleClass().add("featured-info");
         infoLabel.setMaxWidth(Double.MAX_VALUE);
 
-        VBox text = new VBox(7, nameRow, infoLabel);
+        VBox text = new VBox(5, nameRow, infoLabel);
         text.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(text, Priority.ALWAYS);
 
         Button choose = new Button();
-        choose.setGraphic(Icons.of("chevron-down", 20, Color.web("#C9CFD5")));
+        choose.setGraphic(Icons.of("chevron-down", 18, Color.web("#C9CFD5")));
         choose.getStyleClass().add("featured-choose");
         choose.setTooltip(new Tooltip(Lang.tr("home.choosebuild")));
         choose.setOnAction(e -> {
             if (onChoose != null) onChoose.run();
         });
 
-        HBox top = new HBox(16, artWrap, text, choose);
+        HBox top = new HBox(13, artWrap, text, choose);
         top.setAlignment(Pos.CENTER_LEFT);
 
         Region divider = new Region();
@@ -88,26 +90,26 @@ public final class FeaturedBuildCard extends StackPane {
         play.setGraphic(playText);
         play.getStyleClass().add("featured-play");
         play.setMaxWidth(Double.MAX_VALUE);
-        play.setMinHeight(64);
-        play.setPrefHeight(64);
-        play.setMaxHeight(64);
+        play.setMinHeight(52);
+        play.setPrefHeight(52);
+        play.setMaxHeight(52);
         play.setDisable(launching);
         play.setOnAction(e -> {
             if (onPlay != null) onPlay.run();
         });
 
         Button settings = new Button();
-        settings.setGraphic(Icons.of("settings", 22, Color.web("#F2F4F5")));
+        settings.setGraphic(Icons.of("settings", 20, Color.web("#F2F4F5")));
         settings.getStyleClass().add("featured-settings");
-        settings.setMinSize(64, 64);
-        settings.setPrefSize(64, 64);
-        settings.setMaxSize(64, 64);
+        settings.setMinSize(52, 52);
+        settings.setPrefSize(52, 52);
+        settings.setMaxSize(52, 52);
         settings.setTooltip(new Tooltip(Lang.tr("button.settings")));
         settings.setOnAction(e -> {
             if (onSettings != null) onSettings.run();
         });
 
-        HBox bottom = new HBox(10, play, settings);
+        HBox bottom = new HBox(9, play, settings);
         bottom.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(play, Priority.ALWAYS);
 
@@ -118,8 +120,8 @@ public final class FeaturedBuildCard extends StackPane {
         progress.setVisible(launching);
         progress.setManaged(launching);
 
-        VBox content = new VBox(10, top, divider, bottom, progress);
-        content.setPadding(new Insets(16, 22, 14, 22));
+        VBox content = new VBox(8, top, divider, bottom, progress);
+        content.setPadding(new Insets(12, 18, 11, 18));
         content.setAlignment(Pos.CENTER_LEFT);
         getChildren().add(content);
 

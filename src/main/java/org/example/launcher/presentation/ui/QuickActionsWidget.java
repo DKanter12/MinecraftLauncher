@@ -23,9 +23,9 @@ public final class QuickActionsWidget extends VBox {
     public QuickActionsWidget(Runnable openFolder, Runnable importBuild,
                               Runnable server, Runnable settings) {
         getStyleClass().add("quick-widget");
-        setMinHeight(180);
-        setPrefHeight(180);
-        setMaxHeight(180);
+        setMinHeight(196);
+        setPrefHeight(196);
+        setMaxHeight(196);
 
         HBox head = new HBox(9);
         head.setAlignment(Pos.CENTER_LEFT);
@@ -35,8 +35,8 @@ public final class QuickActionsWidget extends VBox {
         head.getChildren().add(title);
 
         GridPane grid = new GridPane();
-        grid.setHgap(10);
-        grid.setVgap(10);
+        grid.setHgap(12);
+        grid.setVgap(12);
         ColumnConstraints left = new ColumnConstraints();
         left.setPercentWidth(50);
         left.setHalignment(HPos.LEFT);
@@ -51,8 +51,8 @@ public final class QuickActionsWidget extends VBox {
         grid.add(action("settings", "home.quick.settings", settings), 1, 1);
 
         getChildren().addAll(head, grid);
-        setSpacing(10);
-        setPadding(new Insets(14, 18, 14, 18));
+        setSpacing(12);
+        setPadding(new Insets(15, 18, 14, 18));
     }
 
     private Button action(String icon, String key, Runnable action) {
@@ -60,35 +60,41 @@ public final class QuickActionsWidget extends VBox {
         iconLabel.setGraphic(Icons.of(icon, 18, Color.web("#65E99A")));
         StackPane iconWrap = new StackPane(iconLabel);
         iconWrap.getStyleClass().add("quick-action-icon");
-        iconWrap.setMinSize(34, 34);
-        iconWrap.setPrefSize(34, 34);
-        iconWrap.setMaxSize(34, 34);
+        iconWrap.setMinSize(36, 36);
+        iconWrap.setPrefSize(36, 36);
+        iconWrap.setMaxSize(36, 36);
 
         Label text = new Label(Lang.tr(key));
         text.getStyleClass().add("quick-action-text");
-        HBox content = new HBox(10, iconWrap, text);
+        HBox content = new HBox(11, iconWrap, text);
         content.setAlignment(Pos.CENTER_LEFT);
 
         Button button = new Button();
         button.setGraphic(content);
         button.getStyleClass().add("quick-action-btn");
         button.setMaxWidth(Double.MAX_VALUE);
-        button.setPrefHeight(52);
-        button.setMinHeight(52);
+        button.setPrefHeight(60);
+        button.setMinHeight(60);
         HBox.setHgrow(button, Priority.ALWAYS);
         button.setOnAction(e -> {
             if (action != null) action.run();
         });
-        button.setOnMouseEntered(e -> animate(button, 1.025));
-        button.setOnMouseExited(e -> animate(button, 1.0));
+        button.setOnMouseEntered(e -> animate(button, 1.02, -1));
+        button.setOnMouseExited(e -> animate(button, 1.0, 0));
         return button;
     }
 
-    private void animate(Button button, double scale) {
+    private void animate(Button button, double scale, double lift) {
         ScaleTransition transition = new ScaleTransition(
-                Duration.millis(120), button);
+                Duration.millis(130), button);
         transition.setToX(scale);
         transition.setToY(scale);
-        transition.play();
+        javafx.animation.TranslateTransition move =
+                new javafx.animation.TranslateTransition(
+                        Duration.millis(130), button);
+        move.setToY(lift);
+        javafx.animation.ParallelTransition both =
+                new javafx.animation.ParallelTransition(transition, move);
+        both.play();
     }
 }

@@ -692,7 +692,10 @@ public class MainView {
 
     /** Левая тёмная панель: бренд, разделы и карточка профиля. */
     private VBox buildAppSidebar() {
-        ImageView creeper = imageView("/images/decor/creeper.png", 30, 30);
+        ImageView creeper = imageView("/images/decor/creeper.png", 32, 32);
+        if (creeper != null) {
+            creeper.setSmooth(true);
+        }
         StackPane brandIcon = new StackPane();
         brandIcon.getStyleClass().add("sidebar-brand-icon");
         brandIcon.setMinSize(44, 44);
@@ -1040,7 +1043,7 @@ public class MainView {
                 Color.web("#A4ABB3"));
         Label text = new Label(Lang.tr(key));
         text.getStyleClass().add("sidebar-nav-text");
-        HBox content = new HBox(14, icon, text);
+        HBox content = new HBox(13, icon, text);
         content.setAlignment(Pos.CENTER_LEFT);
         Button button = new Button();
         button.setGraphic(content);
@@ -1075,10 +1078,10 @@ public class MainView {
         });
 
         StackPane searchIcon = new StackPane(
-                Icons.of("search", 16, Color.web("#737B84")));
+                Icons.of("search", 17, Color.web("#8F979F")));
         searchIcon.getStyleClass().add("search-icon");
-        searchIcon.setMinSize(18, 18);
-        searchIcon.setPrefSize(18, 18);
+        searchIcon.setMinSize(19, 19);
+        searchIcon.setPrefSize(19, 19);
         HBox searchBox = new HBox(9, searchIcon, globalSearchField);
         searchBox.setAlignment(Pos.CENTER_LEFT);
         searchBox.getStyleClass().add("search-box");
@@ -1228,9 +1231,9 @@ public class MainView {
         // --- Hero-баннер с атмосферным Minecraft-пейзажем ---
         StackPane hero = new StackPane();
         hero.getStyleClass().add("home-hero");
-        hero.setMinHeight(396);
-        hero.setPrefHeight(396);
-        hero.setMaxHeight(Double.MAX_VALUE);
+        hero.setMinHeight(324);
+        hero.setPrefHeight(330);
+        hero.setMaxHeight(360);
 
         Region heroBg = new Region();
         heroBg.getStyleClass().add("home-hero-bg");
@@ -1252,7 +1255,7 @@ public class MainView {
         subtitle.setWrapText(true);
         subtitle.setMaxWidth(580);
 
-        VBox heroText = new VBox(9, eyebrow, title, subtitle);
+        VBox heroText = new VBox(8, eyebrow, title, subtitle);
         heroText.setAlignment(Pos.TOP_LEFT);
         heroText.getStyleClass().add("home-hero-text");
 
@@ -1263,10 +1266,7 @@ public class MainView {
         homeLastBuildSlot.setPrefWidth(620);
         homeLastBuildSlot.setMaxWidth(660);
 
-        Region leftSpacer = new Region();
-        VBox.setVgrow(leftSpacer, Priority.ALWAYS);
-
-        VBox heroLeft = new VBox(heroText, leftSpacer, homeLastBuildSlot);
+        VBox heroLeft = new VBox(14, heroText, homeLastBuildSlot);
         heroLeft.setAlignment(Pos.TOP_LEFT);
         heroLeft.setMinWidth(600);
         heroLeft.setPrefWidth(620);
@@ -1283,7 +1283,7 @@ public class MainView {
         HBox heroRow = new HBox(20, heroLeft, heroSpacer, friendsWrap);
         heroRow.setAlignment(Pos.TOP_LEFT);
         heroRow.setFillHeight(true);
-        heroRow.setPadding(new Insets(28, 30, 26, 34));
+        heroRow.setPadding(new Insets(22, 30, 20, 34));
         heroRow.getStyleClass().add("home-hero-row");
 
         hero.getChildren().addAll(heroBg, heroShade, heroRow);
@@ -1321,7 +1321,7 @@ public class MainView {
         homeBuildsGrid.setVgap(16);
         homeBuildsGrid.getStyleClass().add("home-builds-grid");
 
-        VBox buildsSection = new VBox(10, buildsHeader, homeBuildsGrid);
+        VBox buildsSection = new VBox(12, buildsHeader, homeBuildsGrid);
         buildsSection.getStyleClass().add("home-section");
 
         // --- Новости и быстрые действия ---
@@ -1355,8 +1355,8 @@ public class MainView {
         bottomRow.setAlignment(Pos.TOP_LEFT);
         bottomRow.getStyleClass().add("home-bottom-row");
 
-        VBox content = new VBox(14, hero, buildsSection, bottomRow);
-        content.setPadding(new Insets(12, 28, 8, 28));
+        VBox content = new VBox(16, hero, buildsSection, bottomRow);
+        content.setPadding(new Insets(14, 28, 18, 28));
         content.getStyleClass().add("home-content");
 
         ScrollPane scroll = new ScrollPane(content);
@@ -2171,6 +2171,7 @@ public class MainView {
     private HBox buildFooter() {
         statusLabel = new Label(Lang.tr("status.loading"));
         statusLabel.getStyleClass().add("status-label");
+        statusLabel.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(statusLabel, Priority.ALWAYS);
 
         footerVersionLabel = new Label(Lang.tr("footer.version", AppVersion.current()));

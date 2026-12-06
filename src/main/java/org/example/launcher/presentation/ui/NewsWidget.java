@@ -47,9 +47,9 @@ public final class NewsWidget extends VBox {
                         Lang.tr("home.news"), "", ""))
                 : List.copyOf(items);
         getStyleClass().add("news-widget");
-        setMinHeight(180);
-        setPrefHeight(180);
-        setMaxHeight(180);
+        setMinHeight(196);
+        setPrefHeight(196);
+        setMaxHeight(196);
 
         HBox head = new HBox(9);
         head.setAlignment(Pos.CENTER_LEFT);
@@ -59,9 +59,6 @@ public final class NewsWidget extends VBox {
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        Button prev = navButton("chevron-left", () -> switchTo(index - 1));
-        Button next = navButton("chevron-right", () -> switchTo(index + 1));
-
         Button all = new Button(Lang.tr("home.news.all"));
         all.setGraphic(Icons.of("arrow-right", 14, Color.web("#65E99A")));
         all.setContentDisplay(javafx.scene.control.ContentDisplay.RIGHT);
@@ -69,22 +66,22 @@ public final class NewsWidget extends VBox {
         all.setOnAction(e -> {
             if (onAllNews != null) onAllNews.run();
         });
-        head.getChildren().addAll(headLabel, spacer, prev, next, all);
+        head.getChildren().addAll(headLabel, spacer, all);
 
         thumb = new ImageView();
-        thumb.setFitWidth(200);
-        thumb.setFitHeight(112);
+        thumb.setFitWidth(228);
+        thumb.setFitHeight(134);
         thumb.setPreserveRatio(false);
         thumb.setSmooth(true);
-        Rectangle clip = new Rectangle(200, 112);
+        Rectangle clip = new Rectangle(228, 134);
         clip.setArcWidth(16);
         clip.setArcHeight(16);
         thumb.setClip(clip);
         StackPane thumbWrap = new StackPane(thumb);
         thumbWrap.getStyleClass().add("news-thumb");
-        thumbWrap.setMinSize(200, 112);
-        thumbWrap.setPrefSize(200, 112);
-        thumbWrap.setMaxSize(200, 112);
+        thumbWrap.setMinSize(228, 134);
+        thumbWrap.setPrefSize(228, 134);
+        thumbWrap.setMaxSize(228, 134);
 
         titleLabel = new Label();
         titleLabel.getStyleClass().add("news-title");
@@ -97,26 +94,26 @@ public final class NewsWidget extends VBox {
         dateLabel = new Label();
         dateLabel.getStyleClass().add("news-date");
 
+        Button prev = navButton("chevron-left", () -> switchTo(index - 1));
+        Button next = navButton("chevron-right", () -> switchTo(index + 1));
+
         dots = new HBox(5);
-        dots.setAlignment(Pos.CENTER_RIGHT);
+        dots.setAlignment(Pos.CENTER_LEFT);
         dots.getStyleClass().add("news-dots");
 
-        HBox footer = new HBox(10, dateLabel, dots);
+        HBox footer = new HBox(7, dateLabel, dots, prev, next);
         footer.setAlignment(Pos.CENTER_LEFT);
         Region footerSpacer = new Region();
         HBox.setHgrow(footerSpacer, Priority.ALWAYS);
         footer.getChildren().add(1, footerSpacer);
 
-        Region bodySpacer = new Region();
-        VBox.setVgrow(bodySpacer, Priority.ALWAYS);
-
-        VBox body = new VBox(4, titleLabel, textLabel, bodySpacer, footer);
-        body.setAlignment(Pos.TOP_LEFT);
-        body.setPadding(new Insets(1, 0, 0, 4));
+        VBox body = new VBox(6, titleLabel, textLabel, footer);
+        body.setAlignment(Pos.CENTER_LEFT);
+        body.setPadding(new Insets(1, 0, 0, 2));
         body.setMinWidth(0);
         HBox.setHgrow(body, Priority.ALWAYS);
 
-        content = new HBox(16, thumbWrap, body);
+        content = new HBox(18, thumbWrap, body);
         content.setAlignment(Pos.CENTER_LEFT);
         content.getStyleClass().add("news-body");
         content.setOnMouseClicked(e -> {
@@ -124,8 +121,8 @@ public final class NewsWidget extends VBox {
         });
 
         getChildren().addAll(head, content);
-        setSpacing(10);
-        setPadding(new Insets(14, 18, 14, 18));
+        setSpacing(12);
+        setPadding(new Insets(15, 18, 15, 18));
 
         render();
     }
