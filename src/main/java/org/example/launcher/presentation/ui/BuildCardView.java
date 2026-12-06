@@ -13,7 +13,6 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
-import javafx.scene.shape.Rectangle;
 import javafx.util.Duration;
 
 import org.example.launcher.i18n.Lang;
@@ -30,9 +29,9 @@ public final class BuildCardView extends StackPane {
                          Runnable onOpenFolder) {
         setUserData(id);
         getStyleClass().add("build-card");
-        setMinHeight(160);
-        setPrefHeight(160);
-        setMaxHeight(160);
+        setMinHeight(184);
+        setPrefHeight(184);
+        setMaxHeight(184);
         if (selected) {
             getStyleClass().add("build-card-selected");
         }
@@ -44,8 +43,8 @@ public final class BuildCardView extends StackPane {
         getChildren().add(coverRegion);
 
         javafx.scene.shape.Rectangle clip = new javafx.scene.shape.Rectangle();
-        clip.setArcWidth(28);
-        clip.setArcHeight(28);
+        clip.setArcWidth(32);
+        clip.setArcHeight(32);
         clip.widthProperty().bind(widthProperty());
         clip.heightProperty().bind(heightProperty());
         setClip(clip);
@@ -54,7 +53,18 @@ public final class BuildCardView extends StackPane {
         shade.getStyleClass().add("build-shade");
         shade.setMouseTransparent(true);
 
+        Region topShade = new Region();
+        topShade.getStyleClass().add("build-top-shade");
+        topShade.setMouseTransparent(true);
+
+        getChildren().addAll(shade, topShade);
+
         if (selected) {
+            Region tint = new Region();
+            tint.getStyleClass().add("build-selected-tint");
+            tint.setMouseTransparent(true);
+            getChildren().add(tint);
+
             Region stripe = new Region();
             stripe.getStyleClass().add("build-selected-stripe");
             stripe.setMouseTransparent(true);
@@ -67,7 +77,7 @@ public final class BuildCardView extends StackPane {
         loaderBadge.setMouseTransparent(true);
 
         Button star = new Button();
-        star.setGraphic(Icons.of("star", 15,
+        star.setGraphic(Icons.of("star", 16,
                 favorite ? Color.web("#F2C94C") : Color.web("#D7DCE1")));
         star.getStyleClass().add("build-star");
         if (favorite) {
@@ -83,7 +93,7 @@ public final class BuildCardView extends StackPane {
         HBox.setHgrow(topSpacer, Priority.ALWAYS);
         HBox top = new HBox(8, loaderBadge, topSpacer, star);
         top.setAlignment(Pos.CENTER_LEFT);
-        top.setPadding(new Insets(12, 12, 0, 14));
+        top.setPadding(new Insets(14, 14, 0, 16));
         top.setMouseTransparent(false);
 
         Label nameLabel = new Label(name);
@@ -97,29 +107,29 @@ public final class BuildCardView extends StackPane {
         infoLabel.setMaxWidth(Double.MAX_VALUE);
         infoLabel.setTextOverrun(javafx.scene.control.OverrunStyle.ELLIPSIS);
 
-        VBox text = new VBox(3, nameLabel, infoLabel);
+        VBox text = new VBox(4, nameLabel, infoLabel);
         text.setAlignment(Pos.BOTTOM_LEFT);
         HBox.setHgrow(text, Priority.ALWAYS);
 
         Button play = new Button();
-        play.setGraphic(Icons.of("play", 15, Color.web("#65E99A")));
+        play.setGraphic(Icons.of("play", 17, Color.web("#0B1A12")));
         play.getStyleClass().add("build-play");
-        play.setMinSize(42, 42);
-        play.setPrefSize(42, 42);
-        play.setMaxSize(42, 42);
+        play.setMinSize(48, 48);
+        play.setPrefSize(48, 48);
+        play.setMaxSize(48, 48);
         play.setTooltip(new Tooltip(Lang.tr("button.play")));
         play.setOnAction(e -> {
             if (onPlay != null) onPlay.run();
         });
         play.setOnMouseClicked(e -> e.consume());
 
-        HBox bottom = new HBox(10, text, play);
+        HBox bottom = new HBox(12, text, play);
         bottom.setAlignment(Pos.BOTTOM_LEFT);
-        bottom.setPadding(new Insets(0, 12, 12, 14));
+        bottom.setPadding(new Insets(0, 14, 14, 16));
 
         VBox content = new VBox(top, bottom);
         VBox.setVgrow(bottom, Priority.ALWAYS);
-        getChildren().addAll(shade, content);
+        getChildren().add(content);
 
         setOnMouseClicked(e -> {
             if (e.getTarget() instanceof Button) return;
@@ -130,13 +140,13 @@ public final class BuildCardView extends StackPane {
                 onPlay.run();
             }
         });
-        setOnMouseEntered(e -> animateScale(1.02));
+        setOnMouseEntered(e -> animateScale(1.015));
         setOnMouseExited(e -> animateScale(1.0));
     }
 
     private void animateScale(double target) {
         ScaleTransition transition = new ScaleTransition(
-                Duration.millis(150), this);
+                Duration.millis(160), this);
         transition.setToX(target);
         transition.setToY(target);
         transition.play();

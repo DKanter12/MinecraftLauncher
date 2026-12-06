@@ -2,6 +2,7 @@ package org.example.launcher.presentation.ui;
 
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.image.Image;
@@ -16,17 +17,17 @@ import javafx.scene.shape.Rectangle;
 
 import org.example.launcher.i18n.Lang;
 
-/** Компактный виджет друзей онлайн (демонстрационные данные). */
+/** Виджет друзей онлайн (демонстрационные данные). */
 public final class FriendsWidget extends VBox {
 
     public FriendsWidget(Runnable onAllFriends) {
         getStyleClass().add("friends-widget");
-        setMinWidth(264);
-        setPrefWidth(276);
-        setMaxWidth(300);
-        setMinHeight(300);
-        setPrefHeight(300);
-        setMaxHeight(300);
+        setMinWidth(288);
+        setPrefWidth(300);
+        setMaxWidth(316);
+        setMinHeight(320);
+        setPrefHeight(320);
+        setMaxHeight(320);
 
         Label title = new Label(Lang.tr("home.friends.online"));
         title.getStyleClass().add("friends-title");
@@ -37,15 +38,13 @@ public final class FriendsWidget extends VBox {
         HBox header = new HBox(8, title, spacer, dot);
         header.setAlignment(Pos.CENTER_LEFT);
 
-        VBox rows = new VBox(8,
+        VBox rows = new VBox(0,
                 row("/images/avatars/steve.png", "TheRealPlayer",
-                        Lang.tr("home.friends.status.server")),
+                        Lang.tr("home.friends.status.server"), "globe"),
+                separator(),
                 row("/images/avatars/alex.png", "PixelCraft",
-                        Lang.tr("home.friends.status.menu")));
-
-        Label note = new Label(Lang.tr("home.friends.note"));
-        note.getStyleClass().add("friends-note");
-        note.setWrapText(true);
+                        Lang.tr("home.friends.status.menu"), "home"));
+        rows.getStyleClass().add("friends-rows");
 
         Button all = new Button(Lang.tr("home.friends.all"));
         all.setGraphic(Icons.of("arrow-right", 15, Color.web("#65E99A")));
@@ -59,39 +58,54 @@ public final class FriendsWidget extends VBox {
         Region grow = new Region();
         VBox.setVgrow(grow, Priority.ALWAYS);
 
-        getChildren().addAll(header, rows, note, grow, all);
+        getChildren().addAll(header, rows, grow, all);
         setSpacing(12);
-        setPadding(new Insets(16, 16, 14, 16));
+        setPadding(new Insets(18, 18, 16, 18));
     }
 
-    private HBox row(String avatarPath, String name, String status) {
+    private Region separator() {
+        Region line = new Region();
+        line.getStyleClass().add("friends-separator");
+        VBox.setMargin(line, new Insets(2, 0, 2, 58));
+        return line;
+    }
+
+    private HBox row(String avatarPath, String name, String status,
+                     String statusIcon) {
         Image image = UiImages.resource(avatarPath);
         ImageView avatar = new ImageView(image);
-        avatar.setFitWidth(38);
-        avatar.setFitHeight(38);
+        avatar.setFitWidth(48);
+        avatar.setFitHeight(48);
         avatar.setPreserveRatio(true);
-        Rectangle clip = new Rectangle(38, 38);
-        clip.setArcWidth(10);
-        clip.setArcHeight(10);
+        avatar.setSmooth(true);
+        Rectangle clip = new Rectangle(48, 48);
+        clip.setArcWidth(12);
+        clip.setArcHeight(12);
         avatar.setClip(clip);
         StackPane avatarWrap = new StackPane(avatar);
         avatarWrap.getStyleClass().add("friend-avatar");
-        avatarWrap.setMinSize(40, 40);
-        avatarWrap.setPrefSize(40, 40);
-        avatarWrap.setMaxSize(40, 40);
+        avatarWrap.setMinSize(50, 50);
+        avatarWrap.setPrefSize(50, 50);
+        avatarWrap.setMaxSize(50, 50);
+
+        Region presence = new Region();
+        presence.getStyleClass().add("friend-presence");
+        StackPane.setAlignment(presence, Pos.BOTTOM_RIGHT);
+        StackPane.setMargin(presence, new Insets(0, 1, 1, 0));
+        avatarWrap.getChildren().add(presence);
 
         Label nameLabel = new Label(name);
         nameLabel.getStyleClass().add("friend-name");
+        Node statusIconView = Icons.of(statusIcon, 12, Color.web("#8D959E"));
         Label statusLabel = new Label(status);
         statusLabel.getStyleClass().add("friend-status");
-        VBox text = new VBox(2, nameLabel, statusLabel);
+        HBox statusRow = new HBox(5, statusIconView, statusLabel);
+        statusRow.setAlignment(Pos.CENTER_LEFT);
+        VBox text = new VBox(3, nameLabel, statusRow);
         text.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(text, Priority.ALWAYS);
 
-        Region online = new Region();
-        online.getStyleClass().add("friend-online-dot");
-
-        HBox row = new HBox(10, avatarWrap, text, online);
+        HBox row = new HBox(12, avatarWrap, text);
         row.setAlignment(Pos.CENTER_LEFT);
         row.getStyleClass().add("friend-row");
         return row;

@@ -26,9 +26,12 @@ import com.google.gson.JsonParser;
 
 import javafx.animation.Animation;
 import javafx.animation.FadeTransition;
+import javafx.animation.Interpolator;
 import javafx.animation.KeyFrame;
 import javafx.animation.KeyValue;
+import javafx.animation.RotateTransition;
 import javafx.animation.Timeline;
+import javafx.animation.TranslateTransition;
 import javafx.application.Platform;
 import javafx.concurrent.Task;
 import javafx.geometry.Insets;
@@ -171,6 +174,8 @@ public class MainView {
     private final ModpackImporter modpackImporter;
 
     private BorderPane root;
+    private StackPane sceneRoot;
+    private StackPane accountMenuOverlay;
     private Label statusLabel;
     private boolean versionsLoadFailed = false;
 
@@ -231,6 +236,10 @@ public class MainView {
     private Label sidebarAccountStatus;
     private Region sidebarOnlineDot;
     private Button sidebarProfilesButton;
+    private VBox sidebarAccountCard;
+    private javafx.scene.Node sidebarAccountArrow;
+    private Region sidebarActivePill;
+    private final List<Button> sidebarNavButtons = new ArrayList<>();
     private final Map<String, Image> imageCache = new HashMap<>();
     private final Set<String> favoriteInstanceIds = new HashSet<>();
 
@@ -341,8 +350,8 @@ public class MainView {
         buildView();
     }
 
-    public BorderPane getView() {
-        return root;
+    public javafx.scene.Parent getView() {
+        return sceneRoot;
     }
 
     /**
@@ -429,7 +438,29 @@ public class MainView {
 
         root.setLeft(buildAppSidebar());
         root.setCenter(main);
+
+        // Прозрачный слой поверх всего окна для выпадающего меню аккаунта:
+        // меню живёт в сцене, а не в отдельном popup, поэтому выглядит
+        // частью интерфейса и корректно попадает на скриншоты.
+        sceneRoot = new StackPane(root);
+        sceneRoot.getStyleClass().add("scene-root");
+        accountMenuOverlay = new StackPane();
+        accountMenuOverlay.getStyleClass().add("account-menu-layer");
+        accountMenuOverlay.setPickOnBounds(true);
+        accountMenuOverlay.setVisible(false);
+        accountMenuOverlay.setMouseTransparent(true);
+        accountMenuOverlay.setOnMouseClicked(e -> hideAccountMenu());
+        sceneRoot.getChildren().add(accountMenuOverlay);
+
         showView(initialView());
+        if ("account".equals(System.getProperty("mdd.debugAccountMenu"))) {
+            Platform.runLater(() -> {
+                Timeline t = new Timeline(new KeyFrame(
+                        javafx.util.Duration.seconds(2),
+                        e -> showAccountMenu(sidebarAccountCard)));
+                t.play();
+            });
+        }
     }
 
     /**
@@ -661,12 +692,12 @@ public class MainView {
 
     /** Левая тёмная панель: бренд, разделы и карточка профиля. */
     private VBox buildAppSidebar() {
-        ImageView creeper = imageView("/images/decor/creeper.png", 26, 26);
+        ImageView creeper = imageView("/images/decor/creeper.png", 30, 30);
         StackPane brandIcon = new StackPane();
         brandIcon.getStyleClass().add("sidebar-brand-icon");
-        brandIcon.setMinSize(38, 38);
-        brandIcon.setPrefSize(38, 38);
-        brandIcon.setMaxSize(38, 38);
+        brandIcon.setMinSize(44, 44);
+        brandIcon.setPrefSize(44, 44);
+        brandIcon.setMaxSize(44, 44);
         if (creeper != null) {
             brandIcon.getChildren().add(creeper);
         }
@@ -677,9 +708,12 @@ public class MainView {
         brandSub.getStyleClass().add("sidebar-brand-sub");
         VBox brandText = new VBox(1, brandName, brandSub);
         brandText.setAlignment(Pos.CENTER_LEFT);
-        HBox brand = new HBox(11, brandIcon, brandText);
+        HBox brand = new HBox(12, brandIcon, brandText);
         brand.setAlignment(Pos.CENTER_LEFT);
         brand.getStyleClass().add("sidebar-brand");
+
+        Label section = new Label(Lang.tr("sidebar.section"));
+        section.getStyleClass().add("sidebar-section");
 
         VBox nav = new VBox(5,
                 sidebarNavItem("home", "nav.home", View.HOME),
@@ -690,34 +724,63 @@ public class MainView {
                 sidebarNavItem("settings", "nav.settings", View.SETTINGS));
         nav.getStyleClass().add("sidebar-nav");
 
+        sidebarActivePill = new Region();
+        sidebarActivePill.getStyleClass().add("sidebar-nav-pill");
+        sidebarActivePill.setMouseTransparent(true);
+        sidebarActivePill.setMaxWidth(Double.MAX_VALUE);
+        sidebarActivePill.setMinHeight(56);
+        sidebarActivePill.setPrefHeight(56);
+        sidebarActivePill.setMaxHeight(56);
+        StackPane navStack = new StackPane(sidebarActivePill, nav);
+        StackPane.setAlignment(sidebarActivePill, Pos.TOP_LEFT);
+        navStack.setMaxHeight(Region.USE_PREF_SIZE);
+
+        VBox navBlock = new VBox(8, section, navStack);
+        navBlock.getStyleClass().add("sidebar-nav-block");
+
         Region spacer = new Region();
         VBox.setVgrow(spacer, Priority.ALWAYS);
 
         VBox accountCard = buildSidebarAccount();
 
-        VBox sidebar = new VBox(22, brand, nav, spacer, accountCard);
+        VBox sidebar = new VBox(20, brand, navBlock, spacer, accountCard);
         sidebar.getStyleClass().add("app-sidebar");
-        sidebar.setPrefWidth(240);
-        sidebar.setMinWidth(240);
-        sidebar.setMaxWidth(240);
+        sidebar.setPrefWidth(244);
+        sidebar.setMinWidth(244);
+        sidebar.setMaxWidth(244);
         return sidebar;
     }
 
     /** Профиль внизу sidebar: аватар, ник, статус и меню аккаунтов. */
     private VBox buildSidebarAccount() {
         avatarView = new ImageView();
-        avatarView.setFitWidth(42);
-        avatarView.setFitHeight(42);
+        avatarView.setFitWidth(46);
+        avatarView.setFitHeight(46);
         avatarView.setPreserveRatio(true);
-        Rectangle avatarMask = new Rectangle(42, 42);
+        avatarView.setSmooth(true);
+        Rectangle avatarMask = new Rectangle(46, 46);
         avatarMask.setArcWidth(12);
         avatarMask.setArcHeight(12);
         avatarView.setClip(avatarMask);
         avatarView.setVisible(false);
 
         avatarPlaceholder = new Label();
-        avatarPlaceholder.setGraphic(
-                Icons.of("users", 20, Color.web("#737B84")));
+        Image headImage = UiImages.resource("/images/avatars/steve.png");
+        if (headImage != null) {
+            ImageView head = new ImageView(headImage);
+            head.setFitWidth(42);
+            head.setFitHeight(42);
+            head.setPreserveRatio(true);
+            head.setSmooth(true);
+            Rectangle headClip = new Rectangle(42, 42);
+            headClip.setArcWidth(10);
+            headClip.setArcHeight(10);
+            head.setClip(headClip);
+            avatarPlaceholder.setGraphic(head);
+        } else {
+            avatarPlaceholder.setGraphic(
+                    Icons.of("users", 20, Color.web("#737B84")));
+        }
         avatarPlaceholder.getStyleClass().add("avatar-placeholder");
         offlineAccountBadge = new Label();
         offlineAccountBadge.getStyleClass().add("avatar-offline-badge");
@@ -733,7 +796,7 @@ public class MainView {
 
         sidebarAccountName = new Label(Lang.tr("account.none"));
         sidebarAccountName.getStyleClass().add("sidebar-account-name");
-        sidebarAccountName.setMaxWidth(120);
+        sidebarAccountName.setMaxWidth(126);
         sidebarAccountStatus = new Label(Lang.tr("sidebar.account.hint"));
         sidebarAccountStatus.getStyleClass().add("sidebar-account-status");
 
@@ -747,8 +810,9 @@ public class MainView {
         accountText.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(accountText, Priority.ALWAYS);
 
-        HBox row = new HBox(10, avatarRing, accountText,
-                Icons.of("chevron-down", 16, Color.web("#737B84")));
+        sidebarAccountArrow = Icons.of("chevron-down", 17,
+                Color.web("#8B939C"));
+        HBox row = new HBox(11, avatarRing, accountText, sidebarAccountArrow);
         row.setAlignment(Pos.CENTER_LEFT);
         row.getStyleClass().add("sidebar-profile-row");
 
@@ -795,41 +859,188 @@ public class MainView {
         VBox accountCard = new VBox(2, row, accountCombo);
         accountCard.getStyleClass().add("sidebar-account");
         accountCard.setOnMouseClicked(e -> showAccountMenu(accountCard));
+        sidebarAccountCard = accountCard;
         return accountCard;
     }
 
     /** Выпадающее меню профиля: аккаунты и действия. */
     private void showAccountMenu(javafx.scene.Node anchor) {
-        ContextMenu menu = new ContextMenu();
+        if (accountMenuOverlay == null) {
+            return;
+        }
+        if (accountMenuOverlay.isVisible()) {
+            hideAccountMenu();
+            return;
+        }
+
+        VBox menu = new VBox(2);
+        menu.getStyleClass().add("account-menu");
+        menu.setMinWidth(264);
+        menu.setPrefWidth(264);
+        menu.setMaxWidth(264);
+        menu.setMaxHeight(Region.USE_PREF_SIZE);
+        menu.setPadding(new Insets(7));
+
         if (accountCombo != null && !accountCombo.getItems().isEmpty()) {
             for (GameProfile profile : accountCombo.getItems()) {
-                MenuItem item = new MenuItem(profile.name() + "   "
-                        + (profile.isElyBy() ? "Ely.by"
-                                : Lang.tr("account.offline")));
-                item.setOnAction(e -> {
-                    accountCombo.getSelectionModel().select(profile);
-                });
-                menu.getItems().add(item);
+                boolean current = selectedProfile != null
+                        && Objects.equals(
+                                profile.uuid().orElse(profile.name()),
+                                selectedProfile.uuid()
+                                        .orElse(selectedProfile.name()));
+                menu.getChildren().add(accountMenuRow(profile, current));
             }
-            menu.getItems().add(new SeparatorMenuItem());
+            Region separator = new Region();
+            separator.getStyleClass().add("account-menu-separator");
+            VBox.setMargin(separator, new Insets(5, 4, 5, 4));
+            menu.getChildren().add(separator);
         }
-        MenuItem add = new MenuItem(Lang.tr("account.add"));
-        add.setOnAction(e -> onAddAccount());
-        MenuItem profiles = new MenuItem(Lang.tr("nav.profiles"));
-        profiles.setOnAction(e -> showView(View.PROFILES));
-        MenuItem settings = new MenuItem(Lang.tr("nav.settings"));
-        settings.setOnAction(e -> showView(View.SETTINGS));
-        menu.getItems().addAll(add, profiles, settings);
-        menu.show(anchor, javafx.geometry.Side.TOP, 0, -6);
+
+        menu.getChildren().addAll(
+                accountMenuAction("plus", Lang.tr("account.add.short"),
+                        this::onAddAccount),
+                accountMenuAction("users", Lang.tr("nav.profiles"),
+                        () -> showView(View.PROFILES)),
+                accountMenuAction("settings", Lang.tr("nav.settings"),
+                        () -> showView(View.SETTINGS)));
+
+        StackPane.setAlignment(menu, Pos.BOTTOM_LEFT);
+        StackPane.setMargin(menu, new Insets(0, 0, 96, 16));
+
+        accountMenuOverlay.getChildren().setAll(menu);
+        accountMenuOverlay.setOpacity(1);
+        accountMenuOverlay.setMouseTransparent(false);
+        accountMenuOverlay.setVisible(true);
+        setAccountMenuOpen(true);
+
+        menu.setOpacity(0);
+        menu.setTranslateY(10);
+        FadeTransition fade = new FadeTransition(
+                javafx.util.Duration.millis(150), menu);
+        fade.setToValue(1);
+        fade.play();
+        TranslateTransition slide = new TranslateTransition(
+                javafx.util.Duration.millis(160), menu);
+        slide.setToY(0);
+        slide.setInterpolator(Interpolator.EASE_OUT);
+        slide.play();
+    }
+
+    /** Скрывает выпадающее меню аккаунтов и возвращает стрелку на место. */
+    private void hideAccountMenu() {
+        if (accountMenuOverlay == null || !accountMenuOverlay.isVisible()) {
+            return;
+        }
+        accountMenuOverlay.getChildren().clear();
+        accountMenuOverlay.setMouseTransparent(true);
+        accountMenuOverlay.setVisible(false);
+        setAccountMenuOpen(false);
+    }
+
+    /** Строка аккаунта в выпадающем меню: голова, ник, тип и галочка. */
+    private HBox accountMenuRow(GameProfile profile, boolean current) {
+        Image headImage = UiImages.resource(defaultHead(profile.name()));
+        ImageView head = new ImageView(headImage);
+        head.setFitWidth(30);
+        head.setFitHeight(30);
+        head.setPreserveRatio(true);
+        head.setSmooth(true);
+        Rectangle clip = new Rectangle(30, 30);
+        clip.setArcWidth(8);
+        clip.setArcHeight(8);
+        head.setClip(clip);
+        StackPane headWrap = new StackPane(head);
+        headWrap.getStyleClass().add("account-menu-head");
+        headWrap.setMinSize(30, 30);
+        headWrap.setPrefSize(30, 30);
+        headWrap.setMaxSize(30, 30);
+
+        Label name = new Label(profile.name());
+        name.getStyleClass().add("account-menu-name");
+        Label type = new Label(profile.isElyBy()
+                ? "Ely.by" : Lang.tr("account.offline"));
+        type.getStyleClass().add("account-menu-type");
+        VBox text = new VBox(1, name, type);
+        text.setAlignment(Pos.CENTER_LEFT);
+        HBox.setHgrow(text, Priority.ALWAYS);
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        HBox row = new HBox(10, headWrap, text, spacer);
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.getStyleClass().add("account-menu-row");
+        if (current) {
+            row.getStyleClass().add("account-menu-row-current");
+            row.getChildren().add(Icons.of("check", 16,
+                    Color.web("#65E99A")));
+        }
+        row.setOnMouseClicked(e -> {
+            e.consume();
+            if (accountCombo != null) {
+                accountCombo.getSelectionModel().select(profile);
+            }
+            hideAccountMenu();
+        });
+        return row;
+    }
+
+    /** Действие выпадающего меню аккаунта с иконкой. */
+    private HBox accountMenuAction(String icon, String text, Runnable action) {
+        Label label = new Label(text);
+        label.getStyleClass().add("account-menu-action-text");
+        HBox row = new HBox(12,
+                Icons.of(icon, 17, Color.web("#A4ABB3")), label);
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.getStyleClass().add("account-menu-action");
+        row.setOnMouseClicked(e -> {
+            e.consume();
+            hideAccountMenu();
+            if (action != null) {
+                action.run();
+            }
+        });
+        return row;
+    }
+
+    /** Запоминает состояние меню: поворот стрелки и подсветка карточки. */
+    private void setAccountMenuOpen(boolean open) {
+        if (sidebarAccountArrow != null) {
+            RotateTransition rotate = new RotateTransition(
+                    javafx.util.Duration.millis(170), sidebarAccountArrow);
+            rotate.setToAngle(open ? 180 : 0);
+            rotate.setInterpolator(Interpolator.EASE_BOTH);
+            rotate.play();
+        }
+        if (sidebarAccountCard != null) {
+            if (open) {
+                if (!sidebarAccountCard.getStyleClass()
+                        .contains("sidebar-account-open")) {
+                    sidebarAccountCard.getStyleClass()
+                            .add("sidebar-account-open");
+                }
+            } else {
+                sidebarAccountCard.getStyleClass()
+                        .remove("sidebar-account-open");
+            }
+        }
+    }
+
+    /** Голова скина по нику: разные демо-головы для наглядности списка. */
+    private static String defaultHead(String name) {
+        String[] heads = {"/images/avatars/steve.png",
+                "/images/avatars/alex.png", "/images/avatars/notch.png"};
+        int index = name == null ? 0
+                : Math.floorMod(name.toLowerCase().hashCode(), heads.length);
+        return heads[index];
     }
 
     /** Пункт боковой навигации (активное состояние — в {@code showView}). */
     private Button sidebarNavItem(String iconName, String key, View view) {
-        javafx.scene.Node icon = Icons.of(iconName, 19,
+        javafx.scene.Node icon = Icons.of(iconName, 20,
                 Color.web("#A4ABB3"));
         Label text = new Label(Lang.tr(key));
         text.getStyleClass().add("sidebar-nav-text");
-        HBox content = new HBox(13, icon, text);
+        HBox content = new HBox(14, icon, text);
         content.setAlignment(Pos.CENTER_LEFT);
         Button button = new Button();
         button.setGraphic(content);
@@ -837,8 +1048,12 @@ public class MainView {
         button.setUserData(view);
         button.setMaxWidth(Double.MAX_VALUE);
         button.setAlignment(Pos.CENTER_LEFT);
+        button.setMinHeight(56);
+        button.setPrefHeight(56);
+        button.setMaxHeight(56);
         button.setOnAction(e -> showView(view));
         headerTabs.add(button);
+        sidebarNavButtons.add(button);
         return button;
     }
 
@@ -901,7 +1116,7 @@ public class MainView {
         HBox bar = new HBox(10, searchBox, spacer, bellWrap, discord,
                 divider, windowControls);
         bar.setAlignment(Pos.CENTER_LEFT);
-        bar.setPadding(new Insets(10, 14, 10, 22));
+        bar.setPadding(new Insets(8, 16, 8, 24));
         bar.getStyleClass().addAll("main-topbar", "window-drag");
         return bar;
     }
@@ -923,6 +1138,11 @@ public class MainView {
         MenuItem second = new MenuItem(Lang.tr("home.news.two.title"));
         second.setOnAction(e -> showView(View.HOME));
         menu.getItems().addAll(first, second);
+        menu.setOnShowing(e -> {
+            if (menu.getScene() != null) {
+                ThemeManager.apply(menu.getScene());
+            }
+        });
         menu.show(anchor, javafx.geometry.Side.BOTTOM, 0, 6);
     }
 
@@ -1008,9 +1228,9 @@ public class MainView {
         // --- Hero-баннер с атмосферным Minecraft-пейзажем ---
         StackPane hero = new StackPane();
         hero.getStyleClass().add("home-hero");
-        hero.setMinHeight(410);
-        hero.setPrefHeight(410);
-        hero.setMaxHeight(410);
+        hero.setMinHeight(396);
+        hero.setPrefHeight(396);
+        hero.setMaxHeight(Double.MAX_VALUE);
 
         Region heroBg = new Region();
         heroBg.getStyleClass().add("home-hero-bg");
@@ -1026,78 +1246,99 @@ public class MainView {
         Label title = new Label(Lang.tr("home.title"));
         title.getStyleClass().add("hero-title");
         title.setWrapText(true);
-        title.setMaxWidth(600);
+        title.setMaxWidth(640);
         Label subtitle = new Label(Lang.tr("home.subtitle"));
         subtitle.getStyleClass().add("hero-subtitle");
         subtitle.setWrapText(true);
-        subtitle.setMaxWidth(520);
+        subtitle.setMaxWidth(580);
 
-        VBox heroText = new VBox(7, eyebrow, title, subtitle);
+        VBox heroText = new VBox(9, eyebrow, title, subtitle);
         heroText.setAlignment(Pos.TOP_LEFT);
         heroText.getStyleClass().add("home-hero-text");
 
         homeLastBuildSlot = new StackPane();
         homeLastBuildSlot.getStyleClass().add("hero-featured-slot");
         homeLastBuildSlot.setAlignment(Pos.TOP_LEFT);
-        homeLastBuildSlot.setMinWidth(520);
-        homeLastBuildSlot.setPrefWidth(550);
-        homeLastBuildSlot.setMaxWidth(600);
-        VBox.setMargin(homeLastBuildSlot, new Insets(16, 0, 0, 0));
-        heroText.getChildren().add(homeLastBuildSlot);
+        homeLastBuildSlot.setMinWidth(600);
+        homeLastBuildSlot.setPrefWidth(620);
+        homeLastBuildSlot.setMaxWidth(660);
+
+        Region leftSpacer = new Region();
+        VBox.setVgrow(leftSpacer, Priority.ALWAYS);
+
+        VBox heroLeft = new VBox(heroText, leftSpacer, homeLastBuildSlot);
+        heroLeft.setAlignment(Pos.TOP_LEFT);
+        heroLeft.setMinWidth(600);
+        heroLeft.setPrefWidth(620);
+        heroLeft.setMaxWidth(660);
 
         homeFriendsWidget = new FriendsWidget(() -> showView(View.PROFILES));
         StackPane friendsWrap = new StackPane(homeFriendsWidget);
         friendsWrap.setAlignment(Pos.TOP_RIGHT);
-        friendsWrap.setMaxHeight(Region.USE_PREF_SIZE);
+        friendsWrap.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
         friendsWrap.getStyleClass().add("home-friends-wrap");
 
         Region heroSpacer = new Region();
         HBox.setHgrow(heroSpacer, Priority.ALWAYS);
-        HBox heroRow = new HBox(20, heroText, heroSpacer, friendsWrap);
+        HBox heroRow = new HBox(20, heroLeft, heroSpacer, friendsWrap);
         heroRow.setAlignment(Pos.TOP_LEFT);
-        heroRow.setPadding(new Insets(30, 28, 26, 34));
+        heroRow.setFillHeight(true);
+        heroRow.setPadding(new Insets(28, 30, 26, 34));
         heroRow.getStyleClass().add("home-hero-row");
 
         hero.getChildren().addAll(heroBg, heroShade, heroRow);
 
         Rectangle heroClip = new Rectangle();
-        heroClip.setArcWidth(40);
-        heroClip.setArcHeight(40);
+        heroClip.setArcWidth(44);
+        heroClip.setArcHeight(44);
         heroClip.widthProperty().bind(hero.widthProperty());
         heroClip.heightProperty().bind(hero.heightProperty());
         hero.setClip(heroClip);
+        VBox.setVgrow(hero, Priority.ALWAYS);
 
         // --- «Мои сборки»: адаптивная сетка из четырёх карточек ---
         homeBuildCountLabel = new Label();
         homeBuildCountLabel.getStyleClass().add("section-count");
-        HBox buildsTitleRow = new HBox(9);
+        HBox buildsTitleRow = new HBox(10);
         buildsTitleRow.setAlignment(Pos.CENTER_LEFT);
         buildsTitleRow.getChildren().addAll(
-                Icons.of("cube", 17, Color.web("#65E99A")),
+                Icons.of("cube", 18, Color.web("#65E99A")),
                 sectionTitle(Lang.tr("home.mybuilds")),
                 homeBuildCountLabel);
         Region buildsSpacer = new Region();
         HBox.setHgrow(buildsSpacer, Priority.ALWAYS);
-        Button all = new Button(Lang.tr("home.allbuilds") + "  \u2192");
+        Button all = new Button(Lang.tr("home.allbuilds"));
+        all.setGraphic(Icons.of("arrow-right", 15,
+                Color.web("#65E99A")));
+        all.setContentDisplay(javafx.scene.control.ContentDisplay.RIGHT);
         all.getStyleClass().add("link-button");
         all.setOnAction(e -> showView(View.INSTANCES));
         HBox buildsHeader = new HBox(10, buildsTitleRow, buildsSpacer, all);
         buildsHeader.setAlignment(Pos.CENTER_LEFT);
 
         homeBuildsGrid = new GridPane();
-        homeBuildsGrid.setHgap(14);
-        homeBuildsGrid.setVgap(14);
+        homeBuildsGrid.setHgap(16);
+        homeBuildsGrid.setVgap(16);
         homeBuildsGrid.getStyleClass().add("home-builds-grid");
 
-        VBox buildsSection = new VBox(13, buildsHeader, homeBuildsGrid);
+        VBox buildsSection = new VBox(10, buildsHeader, homeBuildsGrid);
         buildsSection.getStyleClass().add("home-section");
 
         // --- Новости и быстрые действия ---
-        NewsWidget news = new NewsWidget(
-                Lang.tr("home.news.new.title"),
-                Lang.tr("home.news.new.text"),
-                Lang.tr("home.news.new.date"),
-                () -> showView(View.INSTANCES),
+        List<NewsWidget.NewsItem> newsItems = List.of(
+                new NewsWidget.NewsItem("/images/news/update-hd.jpg",
+                        Lang.tr("home.news.new.title"),
+                        Lang.tr("home.news.new.text"),
+                        Lang.tr("home.news.new.date")),
+                new NewsWidget.NewsItem("/images/covers/cherry-hd.jpg",
+                        Lang.tr("home.news.one.title"),
+                        Lang.tr("home.news.one.text"),
+                        Lang.tr("home.news.one.date")),
+                new NewsWidget.NewsItem("/images/covers/night-hd.jpg",
+                        Lang.tr("home.news.two.title"),
+                        Lang.tr("home.news.two.text"),
+                        Lang.tr("home.news.two.date")));
+        NewsWidget news = new NewsWidget(newsItems,
                 () -> showView(View.INSTANCES));
         HBox.setHgrow(news, Priority.ALWAYS);
 
@@ -1106,16 +1347,16 @@ public class MainView {
                 () -> showView(View.IMPORT),
                 () -> showView(View.SERVER),
                 () -> showView(View.SETTINGS));
-        quick.setMinWidth(400);
-        quick.setPrefWidth(430);
-        quick.setMaxWidth(470);
+        quick.setMinWidth(440);
+        quick.setPrefWidth(470);
+        quick.setMaxWidth(500);
 
         HBox bottomRow = new HBox(18, news, quick);
         bottomRow.setAlignment(Pos.TOP_LEFT);
         bottomRow.getStyleClass().add("home-bottom-row");
 
-        VBox content = new VBox(18, hero, buildsSection, bottomRow);
-        content.setPadding(new Insets(18, 28, 12, 28));
+        VBox content = new VBox(14, hero, buildsSection, bottomRow);
+        content.setPadding(new Insets(12, 28, 8, 28));
         content.getStyleClass().add("home-content");
 
         ScrollPane scroll = new ScrollPane(content);
@@ -1123,6 +1364,12 @@ public class MainView {
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         scroll.getStyleClass().addAll("cards-scroll", "home-scroll");
         homeScroll = scroll;
+        // Свободная высота окна уходит в hero: на больших экранах он
+        // становится заметно крупнее, а нижние блоки не «висят» в пустоте.
+        content.minHeightProperty().bind(
+                javafx.beans.binding.Bindings.createDoubleBinding(
+                        () -> scroll.getViewportBounds().getHeight(),
+                        scroll.viewportBoundsProperty()));
 
         VBox view = new VBox(scroll);
         VBox.setVgrow(scroll, Priority.ALWAYS);
@@ -1130,7 +1377,7 @@ public class MainView {
 
         // На узком окне блок друзей убираем, чтобы не сжимать контент.
         view.widthProperty().addListener((obs, old, width) -> {
-            boolean showFriends = width.doubleValue() >= 1000;
+            boolean showFriends = width.doubleValue() >= 1050;
             if (homeFriendsWidget != null) {
                 homeFriendsWidget.setVisible(showFriends);
                 homeFriendsWidget.setManaged(showFriends);
@@ -1379,7 +1626,7 @@ public class MainView {
         return new BuildCardView(
                 profile.id(),
                 profile.name(),
-                homeInfo(profile),
+                buildCardInfo(profile),
                 profile.isVanilla()
                         ? "Vanilla" : profile.loaderType().displayName(),
                 homeCover(profile),
@@ -1402,18 +1649,33 @@ public class MainView {
                 () -> openInstanceFolder(profile));
     }
 
-    /** Строка «Fabric 1.21.11 • 42 мода» для карточек сборок. */
+    /** Строка «Fabric 1.21.11 • 42 мода» для карточки выбранной сборки. */
     private String homeInfo(ModdedProfile profile) {
         int mods = modsCount(profile);
         String version = profile.minecraftVersion();
-        if (profile.isVanilla()) {
-            return mods > 0
-                    ? version + " \u2022 " + Lang.tr("home.mods", mods)
-                    : version;
+        String loader = profile.isVanilla()
+                ? "Vanilla" : profile.loaderType().displayName();
+        String base = loader + " " + version;
+        return mods > 0 ? base + " \u2022 " + modsText(mods) : base;
+    }
+
+    /** Строка карточки галереи: версия и моды (загрузчик — в метке). */
+    private String buildCardInfo(ModdedProfile profile) {
+        int mods = modsCount(profile);
+        String version = profile.minecraftVersion();
+        return mods > 0
+                ? version + " \u2022 " + modsText(mods) : version;
+    }
+
+    /** Правильная форма «1 мод / 2 мода / 5 модов». */
+    private String modsText(int mods) {
+        if (mods == 1) {
+            return Lang.tr("home.mods.one");
         }
-        String base = profile.loaderType().displayName() + " " + version;
-        return mods > 0 ? base + " \u2022 " + Lang.tr("home.mods", mods)
-                : base;
+        int tail = mods % 10;
+        int tail2 = mods % 100;
+        boolean few = tail >= 2 && tail <= 4 && (tail2 < 12 || tail2 > 14);
+        return Lang.tr(few ? "home.mods.few" : "home.mods.many", mods);
     }
 
     /** Обложка сборки: своя иконка, иначе уникальная из пула по хешу. */
@@ -1453,6 +1715,11 @@ public class MainView {
         MenuItem all = new MenuItem(Lang.tr("home.allbuilds"));
         all.setOnAction(e -> showView(View.INSTANCES));
         menu.getItems().add(all);
+        menu.setOnShowing(e -> {
+            if (menu.getScene() != null) {
+                ThemeManager.apply(menu.getScene());
+            }
+        });
         if (root != null && root.getScene() != null) {
             menu.show(root.getScene().getWindow());
         }
@@ -1911,7 +2178,7 @@ public class MainView {
 
         HBox footer = new HBox(12, statusLabel, footerVersionLabel);
         footer.setAlignment(Pos.CENTER_LEFT);
-        footer.setPadding(new Insets(8, 20, 8, 20));
+        footer.setPadding(new Insets(6, 20, 6, 20));
         footer.getStyleClass().add("footer");
         return footer;
     }
@@ -2231,6 +2498,7 @@ public class MainView {
             Icons.recolor(tab.getGraphic(),
                     Color.web(active ? "#65E99A" : "#A4ABB3"));
         }
+        updateSidebarPill(view);
         if (mainBackdrop != null) {
             mainBackdrop.setVisible(view == View.HOME);
         }
@@ -2274,6 +2542,38 @@ public class MainView {
         if (node == null) return;
         node.setVisible(visible);
         node.setManaged(visible);
+    }
+
+    /** Двигает зелёную подложку к активному пункту боковой навигации. */
+    private void updateSidebarPill(View view) {
+        if (sidebarActivePill == null) return;
+        int index = -1;
+        for (int i = 0; i < sidebarNavButtons.size(); i++) {
+            if (sidebarNavButtons.get(i).getUserData() == view) {
+                index = i;
+                break;
+            }
+        }
+        if (index < 0) {
+            sidebarActivePill.setVisible(false);
+            sidebarActivePill.setManaged(false);
+            return;
+        }
+        double target = index * 61.0;
+        if (!sidebarActivePill.isVisible()) {
+            sidebarActivePill.setVisible(true);
+            sidebarActivePill.setManaged(true);
+            sidebarActivePill.setTranslateY(target);
+            return;
+        }
+        if (Math.abs(sidebarActivePill.getTranslateY() - target) < 0.5) {
+            return;
+        }
+        TranslateTransition move = new TranslateTransition(
+                javafx.util.Duration.millis(190), sidebarActivePill);
+        move.setToY(target);
+        move.setInterpolator(Interpolator.EASE_BOTH);
+        move.play();
     }
 
     /** Быстрое затухание вида: opacity 0 → 1 за 130 мс. */
@@ -5037,6 +5337,7 @@ public class MainView {
             return;
         }
         // Значок офлайн-аккаунта (🏠): игра без сервера и авторизации
+        setPlaceholderHead(profile.name());
         boolean offline = !profile.isElyBy();
         offlineAccountBadge.setVisible(offline);
         offlineAccountBadge.setManaged(offline);
@@ -5060,6 +5361,23 @@ public class MainView {
                         avatarPlaceholder.setVisible(true);
                     }
                 }));
+    }
+
+    /** Ставит голову Minecraft-скина в заглушку аватара. */
+    private void setPlaceholderHead(String name) {
+        if (avatarPlaceholder == null) return;
+        Image image = UiImages.resource(defaultHead(name));
+        if (image == null) return;
+        ImageView head = new ImageView(image);
+        head.setFitWidth(42);
+        head.setFitHeight(42);
+        head.setPreserveRatio(true);
+        head.setSmooth(true);
+        Rectangle clip = new Rectangle(42, 42);
+        clip.setArcWidth(10);
+        clip.setArcHeight(10);
+        head.setClip(clip);
+        avatarPlaceholder.setGraphic(head);
     }
 
     // ------------------------------------------------------------------

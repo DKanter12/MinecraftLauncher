@@ -17,6 +17,7 @@ import org.example.launcher.infrastructure.settings.FileSettingsRepository;
 import org.example.launcher.presentation.MainView;
 import org.example.launcher.presentation.ThemeManager;
 import org.example.launcher.presentation.WindowChrome;
+import org.example.launcher.presentation.ui.UiFonts;
 
 /**
  * Точка входа JavaFX-приложения Minecraft Launcher.
@@ -62,6 +63,7 @@ public class LauncherApplication extends Application {
         };
         LauncherContext context = LauncherCompositionRoot.createContext(windows);
         Lang.load(context.preferences());
+        UiFonts.load();
 
         // Тема: до создания первой сцены, чтобы окно открылось уже в ней.
         ThemeManager.initialize(GameDirectory.defaultDirectory().root());
