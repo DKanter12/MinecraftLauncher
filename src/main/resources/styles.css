@@ -43,71 +43,6 @@
     -fx-padding: 10 20 10 20;
 }
 
-.brand-row {
-    -fx-alignment: center-left;
-    -fx-padding: 0 10 0 0;
-}
-
-/* Логотип: градиентный брикет с буквой M — фирменный знак */
-.brand-icon {
-    -fx-text-fill: #FFFFFF;
-    -fx-font-size: 15px;
-    -fx-font-weight: bold;
-    -fx-alignment: center;
-    -fx-min-width: 32;
-    -fx-min-height: 32;
-    -fx-max-width: 32;
-    -fx-max-height: 32;
-    -fx-background-radius: 9;
-    -fx-background-color: linear-gradient(to bottom right, #35D17B 0%, #22995A 100%);
-    -fx-effect: dropshadow(three-pass-box, rgba(53, 209, 123, 0.35), 10, 0, 0, 3);
-}
-
-.brand-name {
-    -fx-text-fill: #F2F4F5;
-    -fx-font-size: 15px;
-    -fx-font-weight: 800;
-    -fx-letter-spacing: 1;
-}
-
-.brand-sub {
-    -fx-text-fill: #35D17B;
-    -fx-font-size: 9px;
-    -fx-font-weight: bold;
-}
-
-.header-tabs {
-    -fx-alignment: center-left;
-}
-
-/* Глобальные вкладки: капсулы с иконкой; активная — светлая капсула
-   с зелёным текстом-иконкой */
-.header-tab {
-    -fx-background-color: transparent;
-    -fx-text-fill: #A4ABB3;
-    -fx-font-size: 13px;
-    -fx-font-weight: 600;
-    -fx-background-radius: 10;
-    -fx-border-color: transparent;
-    -fx-border-width: 0 0 2 0;
-    -fx-padding: 8 14 6 14;
-    -fx-cursor: hand;
-}
-
-.header-tab:hover {
-    -fx-background-color: #111518;
-    -fx-text-fill: #F2F4F5;
-}
-
-.header-tab-active {
-    -fx-text-fill: #F2F4F5;
-    -fx-border-color: transparent transparent #35D17B transparent;
-}
-
-.header-tab-active:hover {
-    -fx-background-color: rgba(53, 209, 123, 0.08);
-}
-
 .header-icon-button {
     -fx-background-color: #1B1E22;
     -fx-text-fill: #A4ABB3;
@@ -124,33 +59,6 @@
 .header-icon-button:hover {
     -fx-background-color: #23272C;
     -fx-text-fill: #F2F4F5;
-}
-
-.header-icon-button.header-tab-active {
-    -fx-border-color: rgba(53, 209, 123, 0.60);
-    -fx-text-fill: #35D17B;
-    -fx-background-color: rgba(53, 209, 123, 0.10);
-}
-
-/* Аккаунт-капсула в Header: кнопка-пилюля с аватаром скина
-   и выпадающей стрелкой; hover — неоновая рамка */
-.account-pill {
-    -fx-background-color: #1B1E22;
-    -fx-background-radius: 999;
-    -fx-border-color: #30363B;
-    -fx-border-radius: 999;
-    -fx-border-width: 1;
-    -fx-padding: 4 12 4 4;
-}
-
-.account-pill:hover {
-    -fx-border-color: rgba(53, 209, 123, 0.50);
-}
-
-.account-pill-arrow {
-    -fx-text-fill: #737B84;
-    -fx-font-size: 11px;
-    -fx-mouse-transparent: true;
 }
 
 /* Подложка-кольцо вокруг аватара скина (скруглённый квадрат) */
@@ -514,13 +422,6 @@
     -fx-background-color: linear-gradient(to bottom right, rgba(199, 150, 249, 0.38) 0%, rgba(55, 35, 80, 0.94) 100%);
 }
 
-.instance-banner-letter,
-.instance-banner-logo {
-    -fx-font-size: 24px;
-    -fx-font-weight: 800;
-    -fx-text-fill: rgba(242, 244, 245, 0.85);
-    -fx-text-alignment: center;
-}
 
 /* Быстрые действия на обложке: круглые иконки с полупрозрачным
    фоном, плавно проявляются при наведении на карточку */
@@ -2495,18 +2396,11 @@
     -fx-border-color: rgba(53, 209, 123, 0.35);
     -fx-border-radius: 10;
 }
-.sidebar-nav-icon {
-    -fx-text-fill: #A4ABB3;
-    -fx-font-size: 15px;
-    -fx-min-width: 20;
-    -fx-alignment: center;
-}
 .sidebar-nav-text {
     -fx-text-fill: #A4ABB3;
     -fx-font-size: 13px;
     -fx-font-weight: 600;
 }
-.sidebar-nav-item-active .sidebar-nav-icon,
 .sidebar-nav-item-active .sidebar-nav-text {
     -fx-text-fill: #65E99A;
 }
@@ -2516,15 +2410,6 @@
     -fx-border-color: #30363B;
     -fx-border-radius: 14;
     -fx-padding: 12;
-}
-.sidebar-avatar {
-    -fx-text-fill: #F2F4F5;
-    -fx-font-size: 18px;
-    -fx-alignment: center;
-    -fx-min-width: 38;
-    -fx-min-height: 38;
-    -fx-background-color: #23272C;
-    -fx-background-radius: 12;
 }
 .sidebar-account-name {
     -fx-text-fill: #F2F4F5;
@@ -2632,16 +2517,6 @@
     -fx-border-radius: 18;
     -fx-border-color: #30363B;
 }
-.hero-shade {
-    -fx-background-color: linear-gradient(to right,
-        rgba(16, 18, 20, 0.92) 0%,
-        rgba(16, 18, 20, 0.72) 48%,
-        rgba(16, 18, 20, 0.22) 100%);
-    -fx-background-radius: 18;
-}
-.hero-row {
-    -fx-padding: 28 28 28 32;
-}
 .hero-eyebrow {
     -fx-text-fill: #65E99A;
     -fx-font-size: 11px;
@@ -2655,74 +2530,6 @@
 .hero-subtitle {
     -fx-text-fill: #C9CFD5;
     -fx-font-size: 13px;
-}
-.hero-play {
-    -fx-background-color: linear-gradient(to bottom right, #65E99A 0%, #35D17B 100%);
-    -fx-text-fill: #08130C;
-    -fx-font-weight: 800;
-    -fx-background-radius: 999;
-    -fx-padding: 11 24 11 24;
-    -fx-cursor: hand;
-    -fx-effect: dropshadow(three-pass-box, rgba(53, 209, 123, 0.35), 12, 0, 0, 4);
-}
-.hero-play:hover {
-    -fx-background-color: linear-gradient(to bottom right, #65E99A 0%, #65E99A 100%);
-}
-.hero-ghost {
-    -fx-background-color: rgba(255, 255, 255, 0.08);
-    -fx-text-fill: #F2F4F5;
-    -fx-border-color: rgba(255, 255, 255, 0.18);
-    -fx-border-radius: 999;
-    -fx-background-radius: 999;
-    -fx-padding: 11 20 11 20;
-    -fx-font-weight: 600;
-    -fx-cursor: hand;
-}
-.hero-ghost:hover {
-    -fx-background-color: rgba(255, 255, 255, 0.16);
-}
-.hero-build-slot {
-    -fx-alignment: center;
-}
-.hero-build-card {
-    -fx-background-color: rgba(20, 24, 30, 0.86);
-    -fx-background-radius: 16;
-    -fx-border-color: #30363B;
-    -fx-border-radius: 16;
-    -fx-padding: 16;
-    -fx-min-width: 300;
-    -fx-effect: dropshadow(three-pass-box, rgba(0, 0, 0, 0.35), 22, 0, 0, 8);
-}
-.hero-card-label {
-    -fx-text-fill: #A4ABB3;
-    -fx-font-size: 10px;
-    -fx-font-weight: bold;
-}
-.hero-card-art {
-    -fx-alignment: center;
-    -fx-min-height: 92;
-    -fx-background-color: #1B1E22;
-    -fx-background-radius: 12;
-}
-.hero-card-name {
-    -fx-text-fill: #FFFFFF;
-    -fx-font-size: 17px;
-    -fx-font-weight: 800;
-}
-.hero-card-sub {
-    -fx-text-fill: #A4ABB3;
-    -fx-font-size: 12px;
-}
-.hero-card-play {
-    -fx-background-color: #23272C;
-    -fx-text-fill: #65E99A;
-    -fx-background-radius: 9;
-    -fx-padding: 9 14 9 14;
-    -fx-font-weight: 700;
-    -fx-cursor: hand;
-}
-.hero-card-play:hover {
-    -fx-background-color: #2C3238;
 }
 
 .home-section {
@@ -2750,65 +2557,9 @@
     -fx-underline: true;
 }
 
-.home-builds-flow {
-    -fx-alignment: top-left;
-}
-.home-build-card {
-    -fx-background-color: #1B1E22;
-    -fx-background-radius: 14;
-    -fx-border-color: #30363B;
-    -fx-border-radius: 14;
-    -fx-padding: 10;
-    -fx-cursor: hand;
-}
-.home-build-card:hover {
-    -fx-border-color: #3C434A;
-    -fx-background-color: #202429;
-}
-.home-card-cover {
-    -fx-background-radius: 10;
-    -fx-alignment: center;
-    -fx-border-radius: 10;
-}
-.home-card-name {
-    -fx-text-fill: #F2F4F5;
-    -fx-font-size: 14px;
-    -fx-font-weight: 700;
-}
-.home-card-sub {
-    -fx-text-fill: #737B84;
-    -fx-font-size: 11px;
-}
-.home-card-play {
-    -fx-background-color: rgba(53, 209, 123, 0.16);
-    -fx-text-fill: #65E99A;
-    -fx-background-radius: 8;
-    -fx-min-width: 30;
-    -fx-min-height: 26;
-    -fx-cursor: hand;
-}
-.home-card-play:hover {
-    -fx-background-color: #35D17B;
-    -fx-text-fill: #08130C;
-}
 
 /* ------------------------------ Friends ------------------------------ */
 
-.friends-panel {
-    -fx-background-color: #1B1E22;
-    -fx-background-radius: 14;
-    -fx-border-color: #30363B;
-    -fx-border-radius: 14;
-    -fx-padding: 16;
-}
-.friends-demo-badge {
-    -fx-text-fill: #A4ABB3;
-    -fx-font-size: 9px;
-    -fx-font-weight: bold;
-    -fx-background-color: #23272C;
-    -fx-background-radius: 999;
-    -fx-padding: 3 8 3 8;
-}
 .friend-row {
     -fx-background-color: #171B1F;
     -fx-background-radius: 10;
@@ -2829,36 +2580,9 @@
     -fx-text-fill: #737B84;
     -fx-font-size: 10px;
 }
-.friend-dot {
-    -fx-text-fill: #35D17B;
-    -fx-font-size: 9px;
-}
-.friends-note {
-    -fx-text-fill: #737B84;
-    -fx-font-size: 10px;
-}
 
 /* ------------------------------ News / quick actions ------------------------------ */
 
-.news-row {
-    -fx-alignment: center-left;
-}
-.news-card {
-    -fx-background-color: #1B1E22;
-    -fx-background-radius: 14;
-    -fx-border-color: #30363B;
-    -fx-border-radius: 14;
-    -fx-padding: 12;
-    -fx-min-width: 220;
-}
-.news-card-featured {
-    -fx-background-color: #202429;
-}
-.news-image {
-    -fx-background-radius: 10;
-    -fx-min-height: 96;
-    -fx-pref-height: 96;
-}
 .news-title {
     -fx-text-fill: #F2F4F5;
     -fx-font-size: 13px;
@@ -2867,31 +2591,6 @@
 .news-text {
     -fx-text-fill: #A4ABB3;
     -fx-font-size: 11px;
-}
-.quick-row {
-    -fx-alignment: center-left;
-}
-.quick-action {
-    -fx-background-color: #1B1E22;
-    -fx-background-radius: 14;
-    -fx-border-color: #30363B;
-    -fx-border-radius: 14;
-    -fx-padding: 14;
-    -fx-cursor: hand;
-    -fx-alignment: center-left;
-}
-.quick-action:hover {
-    -fx-background-color: #202429;
-    -fx-border-color: #35D17B;
-}
-.quick-icon {
-    -fx-text-fill: #65E99A;
-    -fx-font-size: 18px;
-}
-.quick-text {
-    -fx-text-fill: #F2F4F5;
-    -fx-font-size: 12px;
-    -fx-font-weight: 600;
 }
 
 /* ------------------------------ Placeholders ------------------------------ */
@@ -3148,9 +2847,6 @@
     -fx-border-color: #3A4248;
 }
 
-.search-box:focus-within {
-    -fx-border-color: #35D17B;
-}
 
 .search-icon {
     -fx-opacity: 1;
@@ -3648,21 +3344,7 @@
     -fx-max-height: 1;
 }
 
-.friend-online-dot {
-    -fx-min-width: 7;
-    -fx-pref-width: 7;
-    -fx-max-width: 7;
-    -fx-min-height: 7;
-    -fx-pref-height: 7;
-    -fx-max-height: 7;
-    -fx-background-color: #38D980;
-    -fx-background-radius: 999;
-}
 
-.friends-note {
-    -fx-text-fill: #737B84;
-    -fx-font-size: 10.5px;
-}
 
 .friends-all {
     -fx-background-color: transparent;
