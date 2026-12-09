@@ -88,6 +88,16 @@ public class LauncherApplication extends Application {
         // интерфейс в PNG и закроет приложение (см. DebugSnapshot).
         String snapshotPath = System.getProperty("mdd.snapshot");
         if (snapshotPath != null) {
+            // Скриншот всегда снимаем в эталонном размере 1648×928.
+            // Окно уводим за пределы экрана, чтобы оно не мешало работе
+            // и случайные клики не меняли проверяемое состояние.
+            if (stage.isMaximized()) {
+                stage.setMaximized(false);
+            }
+            stage.setWidth(1648);
+            stage.setHeight(928);
+            stage.setX(-12000);
+            stage.setY(-12000);
             org.example.launcher.presentation.DebugSnapshot.schedule(
                     scene.getRoot(), snapshotPath, 12000);
         }
