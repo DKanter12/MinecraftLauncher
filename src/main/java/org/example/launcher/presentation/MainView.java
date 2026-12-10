@@ -40,6 +40,7 @@ import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.ProgressIndicator;
+import javafx.scene.control.ProgressBar;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ContextMenu;
@@ -86,6 +87,9 @@ import org.example.launcher.infrastructure.server.ServerSession;
 import org.example.launcher.infrastructure.server.api.LauncherServerApi;
 import org.example.launcher.infrastructure.server.api.OfflineLauncherServerApi;
 import org.example.launcher.infrastructure.filesystem.GameDirectory;
+import org.example.launcher.infrastructure.download.DownloadResult;
+import org.example.launcher.infrastructure.download.DownloadTask;
+import org.example.launcher.infrastructure.download.InstallationProgress;
 import org.example.launcher.infrastructure.download.InstallationResult;
 import org.example.launcher.application.build.ModpackImporter;
 import org.example.launcher.application.build.ServerBuildInstaller;
@@ -289,8 +293,33 @@ public class MainView {
     private String launchingProfileId;
     private String launchingStatusText = Lang.tr("launch.launching");
 
+    /** Этап запуска выбранной сборки — управляет видом кнопки и прогрессом. */
+    private enum LaunchUiState {
+        NONE, VERIFYING, REPAIRING, INSTALLING_JAVA, STARTING, RUNNING
+    }
+
+    private LaunchUiState launchingUiState = LaunchUiState.NONE;
+    /** Прогресс восстановления/установки 0..1; -1 — неизвестен. */
+    private double launchingProgress = -1;
+    private int launchingTotalTasks;
+    /** Текущий файл/действие для подробностей в подвале. */
+    private String launchingDetail = "";
+    /** Ссылки на элементы активной карточки для точечного обновления. */
+    private Button launchingCardButton;
+    private ProgressBar launchingCardBar;
+    private ProgressBar footerProgressBar;
+
+    // Режим массового выбора сборок на карточках
+    private boolean bulkMode = false;
+    private final Set<String> bulkSelected = new java.util.LinkedHashSet<>();
+    private HBox bulkBar;
+    private Label bulkCountLabel;
+    private Button bulkDeleteButton;
+
     // Инстансы (сетка карточек)
     private List<ModdedProfile> moddedProfiles = List.of();
+    /** Сборки, реально показанные после фильтра и поиска. */
+    private List<ModdedProfile> shownInstances = List.of();
 
     // Бэкенд распространения сборок для входа на сервер. Локальный
     // UI сборок удалён; библиотека distribution под ним остаётся для
@@ -1796,7 +1825,18 @@ public class MainView {
 
         Region statusDot = new Region();
         statusDot.getStyleClass().add("footer-status-dot");
-        HBox status = new HBox(8, statusDot, statusLabel);
+
+        // Тонкий индикатор фоновой операции (восстановление сборки).
+        footerProgressBar = new ProgressBar(-1);
+        footerProgressBar.getStyleClass().add("footer-progress");
+        footerProgressBar.setPrefWidth(150);
+        footerProgressBar.setMinWidth(90);
+        footerProgressBar.setMaxWidth(220);
+        footerProgressBar.setTooltip(new Tooltip(""));
+        footerProgressBar.setVisible(false);
+        footerProgressBar.setManaged(false);
+
+        HBox status = new HBox(8, statusDot, statusLabel, footerProgressBar);
         status.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(status, Priority.ALWAYS);
 
@@ -1852,31 +1892,37 @@ public class MainView {
                 searchClear);
         searchWrap.getStyleClass().add("search-wrap");
         searchWrap.setPrefWidth(330);
-        searchWrap.setMinWidth(220);
+        searchWrap.setMinWidth(180);
         searchWrap.setMaxWidth(340);
 
         // --- Заголовок страницы: «Сборки» + счётчик ---
         Label libraryTitle = new Label(Lang.tr("nav.builds"));
         libraryTitle.getStyleClass().add("page-title");
+        libraryTitle.setMinWidth(Region.USE_PREF_SIZE);
         instanceCountLabel = new Label();
         instanceCountLabel.getStyleClass().add("store-count");
+        instanceCountLabel.setMinWidth(Region.USE_PREF_SIZE);
         instanceCountLabel.setTooltip(new Tooltip(Lang.tr("instances.count.tip")));
         HBox titleRow = new HBox(12, libraryTitle, instanceCountLabel);
         titleRow.setAlignment(Pos.CENTER_LEFT);
+        titleRow.setMinWidth(Region.USE_PREF_SIZE);
 
         Button createBuildButton = iconButton("plus",
                 Lang.tr("instances.create"), "accent-button");
         createBuildButton.setGraphic(Icons.of("plus", 15, Color.web("#07130C")));
         createBuildButton.setTooltip(new Tooltip(Lang.tr("instances.create.tip")));
+        createBuildButton.setMinWidth(Region.USE_PREF_SIZE);
         createBuildButton.setOnAction(e -> onNewInstance());
 
         Button catalogButton = iconButton("globe",
                 Lang.tr("nav.catalog"), "ghost-button");
+        catalogButton.setMinWidth(Region.USE_PREF_SIZE);
         catalogButton.setOnAction(e -> showView(View.SERVER));
 
         Button bulkButton = iconButton("dots",
                 Lang.tr("instances.bulk"), "ghost-button");
         bulkButton.setTooltip(new Tooltip(Lang.tr("instances.bulk.tip")));
+        bulkButton.setMinWidth(Region.USE_PREF_SIZE);
         bulkButton.setOnAction(e -> showBulkMenu(bulkButton));
 
         Region topSpacer = new Region();
@@ -1908,6 +1954,7 @@ public class MainView {
         addInstanceStatusChip(Lang.tr("status.failed"), InstanceStatus.FAILED);
         addInstanceStatusChip(Lang.tr("status.running"), InstanceStatus.RUNNING);
         ScrollPane statusScroll = chipScroll(instanceStatusChips);
+        statusScroll.setMinWidth(0);
         HBox.setHgrow(statusScroll, Priority.ALWAYS);
 
         instanceSortCombo = new ComboBox<>();
@@ -1927,8 +1974,10 @@ public class MainView {
 
         Label sortLabel = new Label(Lang.tr("sort.title"));
         sortLabel.getStyleClass().add("sort-label");
+        sortLabel.setMinWidth(Region.USE_PREF_SIZE);
         HBox sortBox = new HBox(8, sortLabel, instanceSortCombo);
         sortBox.setAlignment(Pos.CENTER_RIGHT);
+        sortBox.setMinWidth(Region.USE_PREF_SIZE);
 
         // Сколько карточек в строке: «Авто» или фиксированное число.
         instancePerRowCombo = new ComboBox<>();
@@ -1963,8 +2012,10 @@ public class MainView {
 
         Label perRowLabel = new Label(Lang.tr("grid.perrow"));
         perRowLabel.getStyleClass().add("sort-label");
+        perRowLabel.setMinWidth(Region.USE_PREF_SIZE);
         HBox perRowBox = new HBox(8, perRowLabel, instancePerRowCombo);
         perRowBox.setAlignment(Pos.CENTER_RIGHT);
+        perRowBox.setMinWidth(Region.USE_PREF_SIZE);
 
         HBox statusRow = new HBox(12, statusScroll, perRowBox, sortBox);
         statusRow.setAlignment(Pos.CENTER_LEFT);
@@ -1972,6 +2023,11 @@ public class MainView {
 
         VBox filterArea = new VBox(8, loaderScroll, statusRow);
         filterArea.setAlignment(Pos.CENTER_LEFT);
+
+        // Панель режима массового выбора: появляется только по запросу.
+        bulkBar = buildBulkBar();
+        bulkBar.setVisible(false);
+        bulkBar.setManaged(false);
 
         instanceCards = new FlowPane();
         instanceCards.setHgap(14);
@@ -1988,7 +2044,7 @@ public class MainView {
                 (obs, old, bounds) -> layoutInstanceCards());
         VBox.setVgrow(instancesScroll, Priority.ALWAYS);
 
-        VBox view = new VBox(14, topRow, filterArea, instancesScroll);
+        VBox view = new VBox(14, topRow, filterArea, bulkBar, instancesScroll);
         view.setPadding(new Insets(22, 28, 0, 28));
         view.getStyleClass().add("page-view");
         VBox.setVgrow(view, Priority.ALWAYS);
@@ -2013,6 +2069,7 @@ public class MainView {
         pane.setVbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         pane.setPannable(true);
         pane.setMinHeight(34);
+        pane.setMinWidth(0);
         return pane;
     }
 
@@ -2458,6 +2515,13 @@ public class MainView {
     private void refreshLaunchButtons() {
         versionPlayInFlight = false;
         launchingProfileId = null;
+        launchingUiState = LaunchUiState.NONE;
+        launchingProgress = -1;
+        launchingTotalTasks = 0;
+        launchingDetail = "";
+        launchingCardButton = null;
+        launchingCardBar = null;
+        hideFooterProgress();
         refreshInstanceCards();
     }
 
@@ -2466,9 +2530,139 @@ public class MainView {
      * в потоке FX).
      */
     private void setLaunchStatus(String profileId, String text) {
+        setLaunchStatus(profileId, text, LaunchUiState.NONE);
+    }
+
+    private void setLaunchStatus(String profileId, String text,
+                                 LaunchUiState state) {
         launchingProfileId = profileId;
         launchingStatusText = text;
+        launchingUiState = state;
+        launchingCardButton = null;
+        launchingCardBar = null;
         refreshInstanceCards();
+    }
+
+    /** Текст на кнопке активной сборки в зависимости от этапа. */
+    private String launchButtonText() {
+        boolean known = launchingProgress >= 0;
+        int percent = known ? (int) Math.round(launchingProgress * 100) : -1;
+        return switch (launchingUiState) {
+            case REPAIRING -> known
+                    ? Lang.tr("card.repair.percent", percent)
+                    : Lang.tr("launch.repairing");
+            case INSTALLING_JAVA -> known
+                    ? Lang.tr("card.install.percent", percent)
+                    : Lang.tr("launch.installing");
+            case VERIFYING -> Lang.tr("launch.verifying");
+            case STARTING -> Lang.tr("launch.launching");
+            case RUNNING -> Lang.tr("card.running");
+            default -> launchingStatusText;
+        };
+    }
+
+    /** Точечно обновляет кнопку, полосу и подвал активной сборки. */
+    private void updateLaunchingCard() {
+        if (launchingCardButton != null) {
+            if (launchingProgress >= 0
+                    || launchingUiState == LaunchUiState.RUNNING) {
+                Object dots = launchingCardButton.getProperties()
+                        .get("launchDots");
+                if (dots instanceof javafx.animation.Timeline timeline) {
+                    timeline.stop();
+                }
+            }
+            launchingCardButton.setText(launchButtonText());
+        }
+        boolean hasProgress = launchingProgress >= 0;
+        if (launchingCardBar != null) {
+            boolean visible = hasProgress
+                    && (launchingUiState == LaunchUiState.REPAIRING
+                    || launchingUiState == LaunchUiState.INSTALLING_JAVA
+                    || launchingUiState == LaunchUiState.VERIFYING);
+            launchingCardBar.setVisible(visible);
+            launchingCardBar.setManaged(visible);
+            launchingCardBar.setProgress(hasProgress
+                    ? Math.min(1, launchingProgress) : -1);
+        }
+        if (footerProgressBar != null) {
+            boolean visible = versionPlayInFlight && hasProgress
+                    && launchingUiState != LaunchUiState.NONE;
+            footerProgressBar.setVisible(visible);
+            footerProgressBar.setManaged(visible);
+            footerProgressBar.setProgress(hasProgress
+                    ? Math.min(1, launchingProgress) : -1);
+            if (footerProgressBar.getTooltip() != null) {
+                footerProgressBar.getTooltip().setText(
+                        launchingDetail == null ? "" : launchingDetail);
+            }
+        }
+    }
+
+    private void hideFooterProgress() {
+        if (footerProgressBar != null) {
+            footerProgressBar.setVisible(false);
+            footerProgressBar.setManaged(false);
+            footerProgressBar.setProgress(-1);
+        }
+    }
+
+    /**
+     * Прокси прогресса установки: делегирует в диалог и одновременно
+     * обновляет кнопку карточки и подвал лаунчера.
+     */
+    private final class CardRepairProgress implements InstallationProgress {
+        private final InstallationProgress delegate;
+
+        CardRepairProgress(InstallationProgress delegate) {
+            this.delegate = delegate == null
+                    ? InstallationProgress.NONE : delegate;
+        }
+
+        @Override
+        public void onStart(int totalTasks, long totalBytes) {
+            delegate.onStart(totalTasks, totalBytes);
+            Platform.runLater(() -> {
+                launchingTotalTasks = Math.max(0, totalTasks);
+                launchingProgress = launchingTotalTasks == 0 ? -1 : 0;
+                launchingDetail = Lang.tr("card.progress.start", totalTasks);
+                updateLaunchingCard();
+            });
+        }
+
+        @Override
+        public void onFileStart(int taskIndex, DownloadTask task) {
+            delegate.onFileStart(taskIndex, task);
+            Platform.runLater(() -> {
+                launchingDetail = task == null ? "" : task.name();
+                if (launchingTotalTasks > 0) {
+                    launchingProgress = Math.min(1,
+                            (double) taskIndex / launchingTotalTasks);
+                }
+                updateLaunchingCard();
+            });
+        }
+
+        @Override
+        public void onFileComplete(int taskIndex, DownloadResult result) {
+            delegate.onFileComplete(taskIndex, result);
+            Platform.runLater(() -> {
+                if (launchingTotalTasks > 0) {
+                    launchingProgress = Math.min(1,
+                            (double) (taskIndex + 1) / launchingTotalTasks);
+                }
+                updateLaunchingCard();
+            });
+        }
+
+        @Override
+        public void onComplete(InstallationResult result) {
+            delegate.onComplete(result);
+            Platform.runLater(() -> {
+                launchingProgress = 1.0;
+                updateLaunchingCard();
+            });
+        }
     }
 
     /** Перестраивает сетку карточек по текущим фильтру + поиску. */
@@ -2518,6 +2712,14 @@ public class MainView {
             shown.add(p);
         }
         sortShown(shown);
+        shownInstances = List.copyOf(shown);
+        if (!bulkSelected.isEmpty()) {
+            Set<String> alive = new HashSet<>();
+            for (ModdedProfile p : moddedProfiles) {
+                alive.add(p.id());
+            }
+            bulkSelected.retainAll(alive);
+        }
 
         if (moddedProfiles.isEmpty()) {
             instanceCards.getChildren().add(buildInstancesState(
@@ -2555,6 +2757,9 @@ public class MainView {
                         buildInstanceCard(profile, cover));
             }
             instanceCards.getChildren().add(buildAddInstanceCard());
+        }
+        if (bulkMode) {
+            updateBulkBar();
         }
         layoutInstanceCardsLater();
         if (scroll > 0 && instancesScroll != null) {
@@ -2659,18 +2864,23 @@ public class MainView {
         }
     }
 
+    /** Минимальная допустимая ширина карточки, чтобы сетка не переполнялась. */
+    private static final double MIN_CARD_WIDTH = 158;
+
     /** Сколько колонок помещается в доступную ширину сетки. */
     private int instanceColumnsFor(double width) {
         if (instanceCardsPerRow > 0) {
             // Даже при фиксированном выборе не даём карточкам стать уже
             // минимальной ширины — иначе сетка вылезет за пределы экрана.
-            int maxFit = Math.max(1,
-                    (int) ((width + 14) / (158 + 14)));
-            return Math.min(instanceCardsPerRow, maxFit);
+            int maxFit = Math.max(1, (int) Math.floor(
+                    (width + 14) / (MIN_CARD_WIDTH + 14)));
+            return Math.max(1, Math.min(instanceCardsPerRow, maxFit));
         }
-        if (width >= 1160) return 6;
-        if (width >= 880) return 4;
-        if (width >= 610) return 3;
+        // Авто: на целевом разрешении 1648×928 рабочая область даёт 6
+        // колонок; дальше — 4/3/2 по мере сужения окна.
+        if (width >= 1120) return 6;
+        if (width >= 860) return 4;
+        if (width >= 600) return 3;
         return 2;
     }
 
@@ -2708,12 +2918,25 @@ public class MainView {
         if (viewport <= 1) viewport = instanceCards.getWidth();
         if (viewport <= 1) return;
 
+        // FlowPane имеет внутренние отступы: если считать ширину карточек
+        // от полного viewport, сумма строки выходит на несколько пикселей
+        // больше доступной области — последняя карточка переносится на
+        // новую строку, и справа остаётся пустое место шириной в карточку.
+        // Поэтому раскладываем строго по фактической области контента.
+        Insets pad = instanceCards.getInsets();
+        double contentWidth = viewport - pad.getLeft() - pad.getRight();
+        if (contentWidth <= 1) contentWidth = viewport;
+
         double gap = instanceCards.getHgap();
-        int columns = instanceColumnsFor(viewport);
-        double cardWidth = Math.floor((viewport - gap * (columns - 1)) / columns);
-        cardWidth = Math.max(cardWidth, 158);
+        int columns = instanceColumnsFor(contentWidth);
+        double cardWidth = Math.floor(
+                (contentWidth - gap * (columns - 1)) / columns);
+        cardWidth = Math.max(cardWidth, MIN_CARD_WIDTH);
         double bannerHeight = Math.round(cardWidth * 9.0 / 16.0);
-        double cardHeight = bannerHeight + 128;
+        double cardHeight = bannerHeight + 138;
+
+        // Подсказываем FlowPane переносить строки ровно по ширине области.
+        instanceCards.setPrefWrapLength(viewport);
 
         for (javafx.scene.Node node : instanceCards.getChildren()) {
             if (node.getStyleClass().contains("instances-state")) {
@@ -2778,10 +3001,20 @@ public class MainView {
         if (neverPlayed) {
             card.getStyleClass().add("instance-card-never");
         }
+        if (bulkMode && bulkSelected.contains(profile.id())) {
+            card.getStyleClass().add("instance-card-bulk-selected");
+        }
         hoverLift(card, -2);
 
         // Обложка на всю верхнюю область карточки (16:9).
-        card.getChildren().add(buildInstanceBanner(profile, coverIndex));
+        javafx.scene.Node banner = buildInstanceBanner(profile, coverIndex);
+        card.getChildren().add(banner);
+        if (bulkMode) {
+            Object check = banner.getProperties().get("bulkCheck");
+            if (check instanceof CheckBox box) {
+                card.getProperties().put("bulkCheck", box);
+            }
+        }
 
         // Название: одна строка, троеточие при переполнении,
         // полный текст — в Tooltip при наведении
@@ -2814,35 +3047,78 @@ public class MainView {
         played.setMaxHeight(15);
 
         boolean retry = failed && !launching;
-        String playText = launching ? launchingStatusText
-                : retry ? Lang.tr("card.retry").toUpperCase()
-                : "\u25B6  " + Lang.tr("button.play").toUpperCase();
-        Button play = new Button(playText);
+        Button play = new Button();
         play.getStyleClass().add("card-play");
-        if (retry) {
+        boolean showProgress = launching && launchingProgress >= 0
+                && (launchingUiState == LaunchUiState.REPAIRING
+                || launchingUiState == LaunchUiState.INSTALLING_JAVA
+                || launchingUiState == LaunchUiState.VERIFYING);
+        String playText;
+        if (launching) {
+            playText = launchButtonText();
+            if (launchingUiState == LaunchUiState.REPAIRING) {
+                play.getStyleClass().add("card-play-repair");
+            } else {
+                play.getStyleClass().add("card-play-launching");
+            }
+            launchingCardButton = play;
+        } else if (retry) {
+            playText = Lang.tr("card.retry").toUpperCase();
             play.getStyleClass().add("card-play-retry");
+        } else {
+            playText = Lang.tr("button.play").toUpperCase();
+            play.setGraphic(Icons.of("play", 11,
+                    Color.web(versionPlayInFlight || bulkMode
+                            ? "#6F787F" : "#06140B")));
+            play.setGraphicTextGap(7);
         }
+        play.setText(playText);
         play.setMaxWidth(Double.MAX_VALUE);
         play.setMinHeight(33);
         play.setPrefHeight(33);
         play.setMaxHeight(33);
         play.setFocusTraversable(false);
-        play.setDisable(versionPlayInFlight || launching);
+        play.setDisable(versionPlayInFlight || launching || bulkMode);
         play.setOnAction(e -> {
+            if (bulkMode) {
+                toggleBulkSelection(profile.id());
+                return;
+            }
             selectInstance(profile.id());
             startInstanceLaunch(profile);
         });
         hoverLift(play, -1);
+
+        ProgressBar cardBar = new ProgressBar(showProgress
+                ? Math.min(1, launchingProgress) : -1);
+        cardBar.getStyleClass().add("card-play-progress");
+        cardBar.setMaxWidth(Double.MAX_VALUE);
+        cardBar.setVisible(showProgress);
+        cardBar.setManaged(showProgress);
         if (launching) {
+            launchingCardBar = cardBar;
+        }
+        StackPane playWrap = new StackPane(play, cardBar);
+        StackPane.setAlignment(cardBar, Pos.BOTTOM_CENTER);
+        playWrap.setMaxWidth(Double.MAX_VALUE);
+
+        if (launching && !showProgress
+                && (launchingUiState == LaunchUiState.STARTING
+                || launchingUiState == LaunchUiState.VERIFYING
+                || launchingUiState == LaunchUiState.NONE)) {
             startLaunchDots(play);
         }
 
-        VBox body = new VBox(6, name, meta, played, play);
+        VBox body = new VBox(6, name, meta, played, playWrap);
         body.getStyleClass().add("instance-card-body");
-        VBox.setMargin(play, new Insets(2, 0, 0, 0));
+        VBox.setMargin(playWrap, new Insets(2, 0, 0, 0));
         card.getChildren().add(body);
 
         card.setOnMouseClicked(e -> {
+            if (bulkMode) {
+                toggleBulkSelection(profile.id());
+                return;
+            }
             if (e.getClickCount() == 2) {
                 selectInstance(profile.id());
                 if (!versionPlayInFlight) {
@@ -2925,10 +3201,29 @@ public class MainView {
         if (image != null && !image.isError()) {
             ImageView cover = new ImageView(image);
             cover.setManaged(false);
-            cover.setPreserveRatio(false);
             cover.setSmooth(true);
-            cover.fitWidthProperty().bind(banner.widthProperty());
-            cover.fitHeightProperty().bind(banner.heightProperty());
+            if (custom != null) {
+                // Пользовательская картинка: заполняем баннер без полос.
+                cover.setPreserveRatio(false);
+                cover.fitWidthProperty().bind(banner.widthProperty());
+                cover.fitHeightProperty().bind(banner.heightProperty());
+            } else {
+                // Пул 16:9: лёгкий детерминированный кроп, чтобы даже
+                // повторно использованная картинка выглядела иначе.
+                int hash = profile.id().hashCode();
+                double zoom = 1.0 + Math.floorMod(hash, 5) * 0.035;
+                double dx = ((hash >> 3) & 0x7) / 7.0 - 0.5;
+                double dy = ((hash >> 6) & 0x7) / 7.0 - 0.5;
+                cover.setPreserveRatio(false);
+                cover.fitWidthProperty().bind(
+                        banner.widthProperty().multiply(zoom));
+                cover.fitHeightProperty().bind(
+                        banner.heightProperty().multiply(zoom));
+                cover.translateXProperty().bind(
+                        banner.widthProperty().multiply(dx * (zoom - 1)));
+                cover.translateYProperty().bind(
+                        banner.heightProperty().multiply(dy * (zoom - 1)));
+            }
             banner.getChildren().add(cover);
         } else if (!"plain".equals(coverMode)) {
             StackPane fallback = new StackPane(
@@ -2946,27 +3241,43 @@ public class MainView {
         banner.getChildren().add(loaderTag);
 
         // Быстрые действия в углу обложки: папка игры + настройки
-        HBox quick = new HBox(4);
-        quick.getStyleClass().add("banner-actions");
+        if (bulkMode) {
+            CheckBox check = new CheckBox();
+            check.getStyleClass().add("bulk-check");
+            check.setSelected(bulkSelected.contains(profile.id()));
+            check.setMouseTransparent(true);
+            check.setFocusTraversable(false);
+            StackPane.setAlignment(check, Pos.TOP_RIGHT);
+            StackPane.setMargin(check, new Insets(8));
+            banner.getChildren().add(check);
+            banner.getProperties().put("bulkCheck", check);
+        } else {
+            HBox quick = new HBox(4);
+            quick.getStyleClass().add("banner-actions");
 
-        Button folder = new Button();
-        folder.setGraphic(Icons.of("folder", 14, Color.web("#E7EBEE")));
-        folder.getStyleClass().add("banner-action");
-        folder.setTooltip(new Tooltip(Lang.tr("button.folder")));
-        folder.setOnAction(e -> onOpenProfileFolder(profile));
-        folder.setOnMouseClicked(javafx.scene.input.MouseEvent::consume);
+            Button folder = new Button();
+            folder.setGraphic(Icons.of("folder", 14,
+                    Color.web("#E7EBEE")));
+            folder.getStyleClass().add("banner-action");
+            folder.setTooltip(new Tooltip(Lang.tr("button.folder")));
+            folder.setOnAction(e -> onOpenProfileFolder(profile));
+            folder.setOnMouseClicked(
+                    javafx.scene.input.MouseEvent::consume);
 
-        Button settings = new Button();
-        settings.setGraphic(Icons.of("settings", 14, Color.web("#E7EBEE")));
-        settings.getStyleClass().add("banner-action");
-        settings.setTooltip(new Tooltip(Lang.tr("instance.menu.tip")));
-        settings.setOnAction(e -> onEditProfile(profile));
-        settings.setOnMouseClicked(javafx.scene.input.MouseEvent::consume);
+            Button settings = new Button();
+            settings.setGraphic(Icons.of("settings", 14,
+                    Color.web("#E7EBEE")));
+            settings.getStyleClass().add("banner-action");
+            settings.setTooltip(new Tooltip(Lang.tr("instance.menu.tip")));
+            settings.setOnAction(e -> onEditProfile(profile));
+            settings.setOnMouseClicked(
+                    javafx.scene.input.MouseEvent::consume);
 
-        quick.getChildren().addAll(folder, settings);
-        StackPane.setAlignment(quick, Pos.TOP_RIGHT);
-        StackPane.setMargin(quick, new Insets(8));
-        banner.getChildren().add(quick);
+            quick.getChildren().addAll(folder, settings);
+            StackPane.setAlignment(quick, Pos.TOP_RIGHT);
+            StackPane.setMargin(quick, new Insets(8));
+            banner.getChildren().add(quick);
+        }
 
         // Верхнее скругление совпадает с карточкой; снизу изображение
         // переходит в тело карточки без декоративной рамки.
@@ -3146,6 +3457,7 @@ public class MainView {
         }));
         dots.setCycleCount(javafx.animation.Animation.INDEFINITE);
         dots.playFromStart();
+        play.getProperties().put("launchDots", dots);
         play.sceneProperty().addListener((obs, oldScene, scene) -> {
             if (scene == null) {
                 dots.stop();
@@ -5805,13 +6117,152 @@ public class MainView {
     /** Меню массового удаления в шапке страницы сборок. */
     private void showBulkMenu(Button anchor) {
         ContextMenu menu = new ContextMenu();
+        MenuItem select = new MenuItem(Lang.tr("bulk.select"));
+        select.setOnAction(e -> enterBulkMode());
         MenuItem all = new MenuItem(Lang.tr("bulk.all"));
         all.getStyleClass().add("menu-item-danger");
         all.setOnAction(e -> onDeleteAllBuilds());
         MenuItem keep = new MenuItem(Lang.tr("bulk.keep"));
         keep.setOnAction(e -> onDeleteAllExceptSelected());
-        menu.getItems().addAll(all, keep);
+        menu.getItems().addAll(select, new SeparatorMenuItem(), all, keep);
         menu.show(anchor, javafx.geometry.Side.BOTTOM, 0, 4);
+    }
+
+    /** Панель управления режимом выбора сборок на карточках. */
+    private HBox buildBulkBar() {
+        Label title = new Label(Lang.tr("bulk.bar.title"));
+        title.getStyleClass().add("bulk-bar-title");
+
+        bulkCountLabel = new Label();
+        bulkCountLabel.getStyleClass().add("bulk-count");
+
+        Button selectAll = new Button(Lang.tr("bulk.select.all"));
+        selectAll.getStyleClass().add("ghost-button");
+        selectAll.setOnAction(e -> selectAllVisibleInstances());
+
+        Button clear = new Button(Lang.tr("bulk.clear"));
+        clear.getStyleClass().add("ghost-button");
+        clear.setOnAction(e -> {
+            bulkSelected.clear();
+            refreshInstanceCards();
+        });
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        Button delete = new Button(Lang.tr("bulk.delete.selected",
+                bulkSelected.size()));
+        delete.getStyleClass().add("danger-button");
+        delete.setId("bulk-delete-button");
+        delete.setOnAction(e -> deleteBulkSelected());
+        bulkDeleteButton = delete;
+
+        Button exit = new Button(Lang.tr("bulk.exit"));
+        exit.getStyleClass().add("ghost-button");
+        exit.setOnAction(e -> exitBulkMode());
+
+        HBox bar = new HBox(10, title, bulkCountLabel, selectAll, clear,
+                spacer, delete, exit);
+        bar.setAlignment(Pos.CENTER_LEFT);
+        bar.getStyleClass().add("bulk-bar");
+        return bar;
+    }
+
+    /** Вход в режим выбора: на карточках появляются чекбоксы. */
+    private void enterBulkMode() {
+        bulkMode = true;
+        bulkSelected.clear();
+        if (bulkBar != null) {
+            bulkBar.setVisible(true);
+            bulkBar.setManaged(true);
+        }
+        refreshInstanceCards();
+        updateBulkBar();
+    }
+
+    /** Выход из режима выбора без удаления. */
+    private void exitBulkMode() {
+        bulkMode = false;
+        bulkSelected.clear();
+        if (bulkBar != null) {
+            bulkBar.setVisible(false);
+            bulkBar.setManaged(false);
+        }
+        refreshInstanceCards();
+    }
+
+    /** Переключает выбор одной сборки по клику на карточку. */
+    private void toggleBulkSelection(String profileId) {
+        if (profileId == null) return;
+        if (!bulkSelected.remove(profileId)) {
+            bulkSelected.add(profileId);
+        }
+        if (instanceCards != null) {
+            for (javafx.scene.Node node : instanceCards.getChildren()) {
+                if (profileId.equals(node.getUserData())) {
+                    boolean selected = bulkSelected.contains(profileId);
+                    node.getStyleClass().remove("instance-card-bulk-selected");
+                    if (selected) {
+                        node.getStyleClass().add(
+                                "instance-card-bulk-selected");
+                    }
+                    Object check = node.getProperties().get("bulkCheck");
+                    if (check instanceof CheckBox box) {
+                        box.setSelected(selected);
+                    }
+                }
+            }
+        }
+        updateBulkBar();
+    }
+
+    /** Выбирает все сборки, попадающие под текущий фильтр и поиск. */
+    private void selectAllVisibleInstances() {
+        for (ModdedProfile profile : shownInstances) {
+            bulkSelected.add(profile.id());
+        }
+        refreshInstanceCards();
+    }
+
+    /** Обновляет счётчик и доступность кнопки удаления. */
+    private void updateBulkBar() {
+        if (bulkCountLabel != null) {
+            bulkCountLabel.setText(
+                    Lang.tr("bulk.selected.count", bulkSelected.size()));
+        }
+        if (bulkDeleteButton != null) {
+            bulkDeleteButton.setText(Lang.tr("bulk.delete.selected",
+                    bulkSelected.size()));
+            bulkDeleteButton.setDisable(bulkSelected.isEmpty());
+        }
+    }
+
+    /** Подтверждение и удаление отмеченных в режиме выбора сборок. */
+    private void deleteBulkSelected() {
+        if (bulkSelected.isEmpty()) {
+            statusLabel.setText(Lang.tr("bulk.none"));
+            return;
+        }
+        List<ModdedProfile> toDelete = new ArrayList<>();
+        for (ModdedProfile profile : moddedProfiles) {
+            if (bulkSelected.contains(profile.id())) {
+                toDelete.add(profile);
+            }
+        }
+        if (toDelete.isEmpty()) {
+            statusLabel.setText(Lang.tr("bulk.none"));
+            return;
+        }
+        Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
+        alert.setTitle(Lang.tr("bulk.delete.title"));
+        alert.setHeaderText(Lang.tr("bulk.delete.header", toDelete.size()));
+        alert.setContentText(Lang.tr("bulk.delete.text"));
+        alert.showAndWait().ifPresent(response -> {
+            if (response == ButtonType.OK) {
+                deleteProfiles(toDelete);
+                exitBulkMode();
+            }
+        });
     }
 
     private void onDeleteAllBuilds() {
@@ -5922,21 +6373,30 @@ public class MainView {
         // (до обновления по терминальному колбэку)
         versionPlayInFlight = true;
         lastFailedProfileId = null;
-        setLaunchStatus(profile.id(), Lang.tr("launch.verifying"));
+        launchingProgress = -1;
+        launchingTotalTasks = 0;
+        launchingDetail = "";
+        setLaunchStatus(profile.id(), Lang.tr("launch.verifying"),
+                LaunchUiState.VERIFYING);
         statusLabel.setText(Lang.tr("launch.verify.status", profile.name()));
         if (account.isElyBy()) {
             statusLabel.setText(Lang.tr("ely.refreshing"));
         }
 
         Stage owner = (Stage) root.getScene().getWindow();
-        InstallProgressDialog repairDialog = new InstallProgressDialog(owner);
+        // Восстановление не блокирует страницу: диалог немодальный,
+        // прогресс дублируется на карточке и в подвале.
+        InstallProgressDialog repairDialog = new InstallProgressDialog(
+                owner, false);
         repairDialog.setTitle(Lang.tr("install.repair.title", profile.name()));
+        InstallationProgress repairProgress =
+                new CardRepairProgress(repairDialog);
 
         Task<Void> launchTask = new Task<>() {
             @Override
             protected Void call() throws Exception {
                 buildLaunchManager.launch(profile, account, storage,
-                        repairDialog, new BuildLaunchListener() {
+                        repairProgress, new BuildLaunchListener() {
                             @Override
                             public void onStage(LaunchStage stage) {
                                 Platform.runLater(() -> onLaunchStage(
@@ -6002,29 +6462,43 @@ public class MainView {
                                LaunchStage stage) {
         switch (stage) {
             case CHECKING -> {
-                setLaunchStatus(profile.id(), Lang.tr("launch.verifying"));
+                launchingProgress = -1;
+                setLaunchStatus(profile.id(), Lang.tr("launch.verifying"),
+                        LaunchUiState.VERIFYING);
                 statusLabel.setText(
                         Lang.tr("launch.verify.status", profile.name()));
             }
             case REPAIRING -> {
-                setLaunchStatus(profile.id(), Lang.tr("launch.repairing"));
+                launchingProgress = -1;
+                setLaunchStatus(profile.id(), Lang.tr("launch.repairing"),
+                        LaunchUiState.REPAIRING);
                 statusLabel.setText(
                         Lang.tr("launch.repair.status", profile.name()));
                 repairDialog.show();
             }
             case INSTALLING_JAVA -> {
-                setLaunchStatus(profile.id(), Lang.tr("launch.installing"));
+                launchingProgress = -1;
+                setLaunchStatus(profile.id(), Lang.tr("launch.installing"),
+                        LaunchUiState.INSTALLING_JAVA);
                 statusLabel.setText(
                         Lang.tr("launch.java.needed", profile.name()));
             }
             case STARTING -> {
-                setLaunchStatus(profile.id(), Lang.tr("launch.launching"));
+                launchingProgress = -1;
+                setLaunchStatus(profile.id(), Lang.tr("launch.launching"),
+                        LaunchUiState.STARTING);
+                hideFooterProgress();
                 statusLabel.setText(
                         Lang.tr("launch.starting", profile.name()));
             }
             case RUNNING -> {
                 // Игра успешно стартовала — ошибка прошлой попытки снята
                 lastFailedProfileId = null;
+                launchingUiState = LaunchUiState.RUNNING;
+                launchingStatusText = Lang.tr("card.running");
+                launchingProgress = -1;
+                hideFooterProgress();
+                updateLaunchingCard();
                 statusLabel.setText(Lang.tr("launch.running",
                         profile.versionId(), profile.name()));
             }

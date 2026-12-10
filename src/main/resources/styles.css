@@ -126,6 +126,25 @@
     -fx-max-height: 14;
 }
 
+/* Тонкий индикатор фоновой операции в подвале */
+.footer-progress {
+    -fx-pref-height: 4;
+    -fx-min-height: 4;
+    -fx-max-height: 4;
+}
+
+.footer-progress > .track {
+    -fx-background-color: #262C31;
+    -fx-background-radius: 999;
+}
+
+.footer-progress > .bar {
+    -fx-background-color: linear-gradient(to right, #4FE08C, #35D17B);
+    -fx-background-radius: 999;
+    -fx-background-insets: 0;
+    -fx-padding: 2;
+}
+
 .footer-version {
     -fx-text-fill: #6E7680;
     -fx-font-size: 11.5px;
@@ -614,22 +633,23 @@
 }
 
 .instance-card-name {
-    -fx-text-fill: #F2F4F5;
-    -fx-font-size: 14.5px;
+    -fx-text-fill: #F6F8F9;
+    -fx-font-size: 15px;
     -fx-font-weight: 700;
 }
 
 /* Второстепенная строка: [Fabric 1.21.11 • 42 мода] */
 .instance-card-meta {
-    -fx-text-fill: #9AA3AC;
-    -fx-font-size: 11.5px;
+    -fx-text-fill: #B1B9C1;
+    -fx-font-size: 11.8px;
 }
 
 /* Дата последнего запуска — приглушённый, но читаемый низ инфо-блока */
 .instance-card-sub,
 .instance-card-played {
-    -fx-text-fill: #8C959D;
-    -fx-font-size: 11px;
+    -fx-text-fill: #9BA4AC;
+    -fx-font-size: 11.2px;
+    -fx-font-weight: 500;
 }
 
 .instance-card-build {
@@ -665,44 +685,165 @@
     -fx-font-size: 11px;
 }
 
-/* Кнопка «Играть»: часть карточки — чуть ниже, спокойнее по яркости */
+/* Кнопка «Играть»: яркий насыщенный зелёный, тёмный читаемый текст */
 .card-play {
-    -fx-background-color: #2FBE72;
-    -fx-text-fill: #07130C;
+    -fx-background-color: linear-gradient(to bottom right,
+        #4FE08C 0%, #35D17B 58%, #2BC46F 100%);
+    -fx-background-insets: 0;
+    -fx-text-fill: #06140B;
     -fx-font-size: 12px;
-    -fx-font-weight: bold;
+    -fx-font-weight: 800;
     -fx-background-radius: 9;
     -fx-padding: 6 12 6 12;
     -fx-cursor: hand;
     -fx-alignment: center;
+    -fx-effect: dropshadow(three-pass-box, rgba(53, 209, 123, 0.26), 10, 0, 0, 3);
 }
 
 .card-play:hover {
-    -fx-background-color: #3BD581;
-    -fx-effect: dropshadow(three-pass-box, rgba(53, 209, 123, 0.30), 12, 0, 0, 3);
+    -fx-background-color: linear-gradient(to bottom right,
+        #6BEBA0 0%, #4ADD8B 60%, #35D17B 100%);
+    -fx-effect: dropshadow(three-pass-box, rgba(53, 209, 123, 0.42), 14, 0, 0, 4);
 }
 
 .card-play:pressed {
-    -fx-background-color: #29A965;
-    -fx-effect: dropshadow(three-pass-box, rgba(53, 209, 123, 0.20), 5, 0, 0, 2);
+    -fx-background-color: linear-gradient(to bottom right,
+        #35D17B 0%, #29B665 100%);
+    -fx-effect: dropshadow(three-pass-box, rgba(53, 209, 123, 0.22), 6, 0, 0, 2);
 }
 
+/* Действие недоступно — кнопка явно неактивна, не притворяется рабочей */
 .card-play:disabled {
-    -fx-opacity: 0.45;
+    -fx-opacity: 1;
+    -fx-background-color: #262B30;
+    -fx-text-fill: #6F787F;
+    -fx-effect: none;
+    -fx-cursor: default;
+}
+
+/* Карточка в процессе запуска/восстановления: кнопка остаётся «живой» */
+.card-play-launching:disabled {
+    -fx-background-color: linear-gradient(to bottom right,
+        #3ED983 0%, #2FC574 100%);
+    -fx-text-fill: #06140B;
+    -fx-effect: dropshadow(three-pass-box, rgba(53, 209, 123, 0.30), 10, 0, 0, 3);
+    -fx-cursor: default;
+}
+
+.card-play-repair:disabled {
+    -fx-background-color: linear-gradient(to bottom right,
+        #46DB8A 0%, #35D17B 100%);
+    -fx-text-fill: #06140B;
+}
+
+/* Тонкий индикатор прогресса восстановления поверх низа кнопки */
+.card-play-progress {
+    -fx-pref-height: 4;
+    -fx-min-height: 4;
+    -fx-max-height: 4;
+}
+
+.card-play-progress > .track {
+    -fx-background-color: rgba(0, 0, 0, 0.30);
+    -fx-background-radius: 0 0 9 9;
+}
+
+.card-play-progress > .bar {
+    -fx-background-color: #F2FFF7;
+    -fx-background-radius: 0 0 9 9;
+    -fx-background-insets: 0;
+    -fx-padding: 1;
 }
 
 /* Состояние «ошибка последнего запуска»: красный призыв повторить */
 .card-play-retry {
-    -fx-background-color: #272C31;
-    -fx-text-fill: #F07A82;
+    -fx-background-color: rgba(228, 93, 101, 0.14);
+    -fx-text-fill: #F58C93;
     -fx-border-color: rgba(228, 93, 101, 0.55);
     -fx-border-radius: 9;
     -fx-border-width: 1;
+    -fx-effect: none;
 }
 
 .card-play-retry:hover {
+    -fx-background-color: rgba(228, 93, 101, 0.22);
+    -fx-text-fill: #FFB3B8;
+}
+
+/* Режим выбора: панель, чекбоксы и выделенная карточка */
+.bulk-bar {
+    -fx-background-color: #151A1E;
+    -fx-background-radius: 12;
+    -fx-border-color: #2E363C;
+    -fx-border-radius: 12;
+    -fx-border-width: 1;
+    -fx-padding: 9 12 9 12;
+}
+
+.bulk-bar-title {
+    -fx-text-fill: #E7EBEE;
+    -fx-font-size: 12.5px;
+    -fx-font-weight: 700;
+}
+
+.bulk-count {
+    -fx-text-fill: #8FEBB6;
+    -fx-font-size: 12px;
+    -fx-font-weight: 700;
+    -fx-background-color: rgba(53, 209, 123, 0.14);
+    -fx-background-radius: 999;
+    -fx-padding: 3 10 3 10;
+}
+
+.danger-button {
     -fx-background-color: rgba(228, 93, 101, 0.16);
-    -fx-text-fill: #F59AA0;
+    -fx-text-fill: #F49AA1;
+    -fx-border-color: rgba(228, 93, 101, 0.50);
+    -fx-border-radius: 10;
+    -fx-border-width: 1;
+    -fx-background-radius: 10;
+    -fx-font-size: 12px;
+    -fx-font-weight: 700;
+    -fx-padding: 8 14 8 14;
+    -fx-cursor: hand;
+}
+
+.danger-button:hover {
+    -fx-background-color: rgba(228, 93, 101, 0.26);
+    -fx-text-fill: #FFB3B8;
+}
+
+.danger-button:disabled {
+    -fx-opacity: 0.45;
+    -fx-cursor: default;
+}
+
+.instance-card-bulk-selected {
+    -fx-border-color: rgba(75, 224, 139, 0.85);
+    -fx-effect: dropshadow(three-pass-box, rgba(53, 209, 123, 0.22), 12, 0, 0, 3);
+}
+
+.instance-banner .bulk-check {
+    -fx-padding: 4;
+    -fx-background-color: rgba(9, 12, 15, 0.62);
+    -fx-background-radius: 8;
+}
+
+.instance-banner .bulk-check > .box {
+    -fx-background-color: #14181C;
+    -fx-border-color: #7C8790;
+    -fx-border-radius: 5;
+    -fx-background-radius: 5;
+    -fx-padding: 3;
+}
+
+.instance-banner .bulk-check:selected > .box {
+    -fx-background-color: #35D17B;
+    -fx-border-color: #35D17B;
+}
+
+.instance-banner .bulk-check:selected > .box > .mark {
+    -fx-background-color: #06140B;
 }
 
 .instance-card-launching {
@@ -2573,6 +2714,19 @@
 
 .filter-toolbar {
     -fx-padding: 1 0 1 0;
+    -fx-spacing: 12;
+}
+
+/* Комбобоксы фильтров/сортировки: та же высота, что у чипов */
+.filter-toolbar .combo-box {
+    -fx-min-height: 34;
+    -fx-pref-height: 34;
+    -fx-max-height: 34;
+    -fx-padding: 0 2 0 2;
+}
+
+.filter-toolbar .combo-box .list-cell {
+    -fx-padding: 0 8 0 10;
 }
 
 .chip-row {
@@ -2596,8 +2750,10 @@
     -fx-border-color: #3A434A;
 }
 .filter-chip:selected {
-    -fx-background-color: rgba(53, 209, 123, 0.20);
-    -fx-border-color: #46DB8A;
+    -fx-background-color: rgba(53, 209, 123, 0.26);
+    -fx-border-color: #4BE08B;
+    -fx-border-width: 1;
+    -fx-effect: dropshadow(three-pass-box, rgba(53, 209, 123, 0.22), 8, 0, 0, 2);
 }
 .filter-chip:selected:hover {
     -fx-background-color: rgba(53, 209, 123, 0.27);
@@ -2659,8 +2815,9 @@
 }
 
 .sort-label {
-    -fx-text-fill: #7F8891;
+    -fx-text-fill: #96A0A9;
     -fx-font-size: 11.5px;
+    -fx-font-weight: 600;
 }
 
 .sort-combo {
