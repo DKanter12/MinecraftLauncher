@@ -91,6 +91,7 @@ public class NewInstanceDialog extends Stage {
     private final ToggleGroup categoryGroup = new ToggleGroup();
     private final FlowPane categoryChips = new FlowPane(6, 6);
     private final ListView<MinecraftVersion> versionList = new ListView<>();
+    private final Label versionSummary = new Label();
     private final ComboBox<ModLoaderVersion> loaderCombo = new ComboBox<>();
     private final TextField nameField = new TextField();
     private final ProgressIndicator loaderProgress = new ProgressIndicator();
@@ -205,7 +206,7 @@ public class NewInstanceDialog extends Stage {
         // -- 3. РЎРїРёСЃРѕРє РІРµСЂСЃРёР№ --
         Label versionTitle = new Label(Lang.tr("new.version"));
         versionTitle.getStyleClass().add("section-title");
-        versionList.getStyleClass().add("profile-list");
+        versionList.getStyleClass().add("version-list");
         versionList.setPrefHeight(230);
         versionList.setPlaceholder(new Label(Lang.tr("new.empty")));
         versionList.setCellFactory(list -> new ListCell<>() {
@@ -230,8 +231,13 @@ public class NewInstanceDialog extends Stage {
             }
         });
         versionList.getSelectionModel().selectedItemProperty().addListener(
-                (obs, old, val) -> onInputsChanged());
-        versionListBox = new VBox(4, versionTitle, versionList);
+                (obs, old, val) -> {
+                    updateVersionSummary();
+                    onInputsChanged();
+                });
+        versionSummary.getStyleClass().add("version-selected-label");
+        versionListBox = new VBox(4, versionTitle, versionList,
+                versionSummary);
 
         // -- 4. Р’РµСЂСЃРёСЏ Р·Р°РіСЂСѓР·С‡РёРєР° (С‚РѕР»СЊРєРѕ РґР»СЏ РјРѕРґРѕРІС‹С…) --
         Label loaderVersionTitle = new Label(Lang.tr("new.loaderversion"));
@@ -337,7 +343,7 @@ public class NewInstanceDialog extends Stage {
         setScene(scene);
         AppIcon.apply(this);
 
-        // РџСЂРµРґРІС‹Р±РѕСЂ Р·Р°РіСЂСѓР·С‡РёРєР° (РЅР°РїСЂРёРјРµСЂ, РёР· В«СѓРјРЅРѕРіРѕ Р±Р°РЅРґР»Р°В») вЂ” СЃС‚СЂРѕРіРѕ
+        // Предпросмотр загрузчика (например, из «умного бандла») — строго
         // РїРѕСЃР»Рµ СЃР±РѕСЂРєРё РІСЃРµС… СѓР·Р»РѕРІ: onLoaderChanged() СѓРїСЂР°РІР»СЏРµС‚
         // РІРёРґРёРјРѕСЃС‚СЊСЋ С‡РёРїРѕРІ РєР°С‚РµРіРѕСЂРёР№, СЃРїРёСЃРєР° РІРµСЂСЃРёР№ Рё РІС‹РїР°РґР°СЋС‰РµРіРѕ
         // СЃРїРёСЃРєР° РІРµСЂСЃРёР№ Р·Р°РіСЂСѓР·С‡РёРєР°, СЃРѕР·РґР°РЅРЅС‹С… РІС‹С€Рµ.
@@ -501,18 +507,37 @@ public class NewInstanceDialog extends Stage {
                 versionList.getSelectionModel().getSelectedItem();
         versionList.setItems(FXCollections.observableArrayList(filtered));
         if (filtered.isEmpty()) {
+            updateVersionSummary();
             return;
         }
         if (previous != null && previous.type() == category) {
             for (MinecraftVersion v : filtered) {
                 if (v.id().equals(previous.id())) {
                     versionList.getSelectionModel().select(v);
+                    updateVersionSummary();
                     return;
                 }
             }
         }
         // РЎРЅР°С‡Р°Р»Р° РЅРѕРІС‹Рµ (РјР°РЅРёС„РµСЃС‚ СѓР¶Рµ РѕС‚СЃРѕСЂС‚РёСЂРѕРІР°РЅ РѕС‚ РЅРѕРІС‹С… Рє СЃС‚Р°СЂС‹Рј)
         versionList.getSelectionModel().selectFirst();
+        updateVersionSummary();
+    }
+
+    /** Показывает выбранную версию отдельной строкой под списком. */
+    private void updateVersionSummary() {
+        MinecraftVersion selected = effectiveVersion();
+        if (selected == null) {
+            versionSummary.setText(Lang.tr("new.version.none"));
+            versionSummary.getStyleClass().remove("version-selected-active");
+        } else {
+            versionSummary.setText(Lang.tr("new.version.selected",
+                    selected.id()));
+            if (!versionSummary.getStyleClass()
+                    .contains("version-selected-active")) {
+                versionSummary.getStyleClass().add("version-selected-active");
+            }
+        }
     }
 
     /**

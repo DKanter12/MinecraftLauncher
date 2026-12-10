@@ -75,7 +75,7 @@ public class FileSettingsRepository {
      * формат файла совместим со старыми версиями.
      */
     public void savePreferences(LauncherPreferences prefs) throws IOException {
-        JsonObject root = new JsonObject();
+        JsonObject root = readRoot();
         root.addProperty("lastSelectedVersion", orEmpty(prefs.lastSelectedVersion()));
         root.addProperty("lastSelectedAccount", orEmpty(prefs.lastSelectedAccount()));
         root.addProperty("buildsGitUrl", orEmpty(prefs.buildsGitUrl()));
@@ -87,6 +87,30 @@ public class FileSettingsRepository {
         root.addProperty("customThemeBg", orEmpty(prefs.customThemeBg()));
         root.addProperty("customThemeAccent",
                 orEmpty(prefs.customThemeAccent()));
+        writeRoot(root);
+    }
+
+    /**
+     * Количество карточек сборок в строке на странице «Сборки».
+     * {@code 0} — автоматически подбирать по ширине окна.
+     */
+    public int loadInstancesPerRow() throws IOException {
+        JsonObject root = readRoot();
+        if (!root.has("instancesPerRow")
+                || !root.get("instancesPerRow").isJsonPrimitive()) {
+            return 0;
+        }
+        try {
+            return Math.max(0, root.get("instancesPerRow").getAsInt());
+        } catch (RuntimeException e) {
+            return 0;
+        }
+    }
+
+    /** Сохраняет количество карточек в строке, не трогая остальные настройки. */
+    public void saveInstancesPerRow(int perRow) throws IOException {
+        JsonObject root = readRoot();
+        root.addProperty("instancesPerRow", Math.max(0, perRow));
         writeRoot(root);
     }
 

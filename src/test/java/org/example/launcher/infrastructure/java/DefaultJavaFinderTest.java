@@ -24,6 +24,13 @@ class DefaultJavaFinderTest {
         return new JavaRuntime(DUMMY_EXE.resolveSibling("java" + major), major, source);
     }
 
+    private JavaRuntime rt(int major, JavaRuntime.Source source,
+                           boolean prerelease) {
+        return new JavaRuntime(DUMMY_EXE.resolveSibling(
+                "java" + major + (prerelease ? "-ea" : "")),
+                major, source, null, prerelease);
+    }
+
     private JavaScanner scannerWith(JavaRuntime... runtimes) {
         return new JavaScanner() {
             @Override
@@ -195,6 +202,51 @@ class DefaultJavaFinderTest {
         assertEquals(JavaFindResult.Status.INCOMPATIBLE, result.status());
         assertTrue(result.reason().orElse("").contains("Java 8"));
         assertTrue(result.reason().orElse("").contains("launchwrapper"));
+    }
+
+    @Test
+    @DisplayName("prefers a GA build over an EA/loom runtime of the same major")
+    void prefersGaOverPrerelease() {
+        DefaultJavaFinder svc = new DefaultJavaFinder(
+                scannerWith(
+                        rt(25, JavaRuntime.Source.COMMON_LOCATION, true),
+                        rt(25, JavaRuntime.Source.COMMON_LOCATION, false)));
+
+        JavaFindResult result = svc.find(25);
+
+        assertTrue(result.isFound());
+        assertEquals(25, result.runtime().orElseThrow().majorVersion());
+        assertEquals(false, result.runtime().orElseThrow().prerelease());
+    }
+
+    @Test
+    @DisplayName("prefers a GA build even when a prerelease has a lower major")
+    void prefersGaOverLowerPrerelease() {
+        DefaultJavaFinder svc = new DefaultJavaFinder(
+                scannerWith(
+                        rt(25, JavaRuntime.Source.COMMON_LOCATION, true),
+                        rt(27, JavaRuntime.Source.COMMON_LOCATION, false)));
+
+        JavaFindResult result = svc.find(25);
+
+        assertTrue(result.isFound());
+        assertEquals(27, result.runtime().orElseThrow().majorVersion());
+        assertEquals(false, result.runtime().orElseThrow().prerelease());
+    }
+
+    @Test
+    @DisplayName("prefers managed runtime over a common location at the same version")
+    void prefersManagedRuntime() {
+        DefaultJavaFinder svc = new DefaultJavaFinder(
+                scannerWith(
+                        rt(25, JavaRuntime.Source.COMMON_LOCATION),
+                        rt(25, JavaRuntime.Source.MANAGED)));
+
+        JavaFindResult result = svc.find(25);
+
+        assertTrue(result.isFound());
+        assertEquals(JavaRuntime.Source.MANAGED,
+                result.runtime().orElseThrow().source());
     }
 
     @Test

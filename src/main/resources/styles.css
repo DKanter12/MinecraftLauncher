@@ -441,6 +441,84 @@
     -fx-border-width: 1;
 }
 
+/* Простая текстовая обложка: версия крупно, загрузчик подписью */
+.instance-cover-plain {
+    -fx-background-color: linear-gradient(to bottom right,
+        #17241C 0%, #101418 58%, #0D1013 100%);
+}
+
+.instance-cover-version {
+    -fx-text-fill: #EAFBF1;
+    -fx-font-size: 30px;
+    -fx-font-weight: 800;
+}
+
+.instance-cover-caption {
+    -fx-text-fill: #8BF3B6;
+    -fx-font-size: 11px;
+    -fx-font-weight: 600;
+}
+
+/* ============================ Cover picker ============================ */
+
+.cover-tile {
+    -fx-padding: 7;
+    -fx-background-color: #171B1F;
+    -fx-background-radius: 12;
+    -fx-border-color: #2C3238;
+    -fx-border-radius: 12;
+    -fx-border-width: 1;
+    -fx-cursor: hand;
+}
+
+.cover-tile:hover {
+    -fx-background-color: #1D2227;
+    -fx-border-color: rgba(53, 209, 123, 0.45);
+}
+
+.cover-tile-selected {
+    -fx-border-color: rgba(53, 209, 123, 0.85);
+    -fx-effect: dropshadow(three-pass-box, rgba(53, 209, 123, 0.22),
+        9, 0, 0, 2);
+}
+
+.cover-tile-preview {
+    -fx-background-color: #0E1114;
+    -fx-background-radius: 10;
+}
+
+.cover-tile-label {
+    -fx-text-fill: #C9D0D6;
+    -fx-font-size: 11.5px;
+    -fx-font-weight: 600;
+}
+
+.cover-plain-preview {
+    -fx-background-color: linear-gradient(to bottom right,
+        #17241C 0%, #101418 60%, #0D1013 100%);
+}
+
+.cover-plain-version {
+    -fx-text-fill: #EAFBF1;
+    -fx-font-size: 20px;
+    -fx-font-weight: 800;
+}
+
+.cover-plain-sub {
+    -fx-text-fill: #8BF3B6;
+    -fx-font-size: 9.5px;
+    -fx-font-weight: 600;
+}
+
+.cover-theme-badge {
+    -fx-text-fill: #8BF3B6;
+    -fx-font-size: 9.5px;
+    -fx-font-weight: bold;
+    -fx-background-color: rgba(9, 12, 15, 0.70);
+    -fx-background-radius: 999;
+    -fx-padding: 2 8 2 8;
+}
+
 
 /* Быстрые действия на обложке: круглые иконки с полупрозрачным
    фоном, плавно проявляются при наведении на карточку */
@@ -1262,6 +1340,58 @@
     -fx-text-fill: #737B84;
 }
 
+/* Список версий в диалоге создания: заметное выделение выбранной строки */
+.version-list {
+    -fx-background-color: #0E1114;
+    -fx-background: #0E1114;
+    -fx-background-radius: 12;
+    -fx-border-color: #2A3036;
+    -fx-border-radius: 12;
+    -fx-border-width: 1;
+    -fx-padding: 5;
+}
+
+.version-list .viewport {
+    -fx-background-color: transparent;
+}
+
+.version-list .list-cell {
+    -fx-background-color: transparent;
+    -fx-padding: 7 10 7 10;
+    -fx-background-radius: 9;
+    -fx-border-radius: 9;
+    -fx-border-width: 1;
+    -fx-border-color: transparent;
+}
+
+.version-list .list-cell:empty {
+    -fx-background-color: transparent;
+}
+
+.version-list .list-cell:filled:hover {
+    -fx-background-color: rgba(255, 255, 255, 0.045);
+}
+
+.version-list .list-cell:filled:selected {
+    -fx-background-color: rgba(53, 209, 123, 0.16);
+    -fx-border-color: rgba(53, 209, 123, 0.60);
+}
+
+.version-list .list-cell:filled:selected .label {
+    -fx-text-fill: #EAFBF1;
+}
+
+.version-selected-label {
+    -fx-text-fill: #8B939C;
+    -fx-font-size: 12px;
+    -fx-padding: 3 0 0 2;
+}
+
+.version-selected-active {
+    -fx-text-fill: #35D17B;
+    -fx-font-weight: 600;
+}
+
 .profile-name {
     -fx-text-fill: #F2F4F5;
     -fx-font-size: 14px;
@@ -1382,6 +1512,33 @@
     -fx-border-radius: 14;
     -fx-border-width: 1;
     -fx-padding: 16;
+}
+
+.settings-scroll {
+    -fx-background-color: transparent;
+    -fx-background: transparent;
+    -fx-padding: 0;
+}
+
+.settings-scroll > .viewport {
+    -fx-background-color: transparent;
+}
+
+.settings-scroll .scroll-bar:vertical {
+    -fx-pref-width: 8;
+    -fx-background-color: transparent;
+}
+
+.settings-scroll .scroll-bar .thumb {
+    -fx-background-color: #3A4148;
+    -fx-background-radius: 999;
+}
+
+.bulk-check {
+    -fx-text-fill: #D7DDE2;
+    -fx-font-size: 12.5px;
+    -fx-padding: 6 4 6 2;
+    -fx-cursor: hand;
 }
 
 .settings-value {
@@ -1829,17 +1986,20 @@
     -fx-padding: 2 8 2 8;
 }
 
-/* Метка «Скоро»: нейтральная пилюля; бандл не кликается */
+/* Метка «Скоро»: мягкая зелёная пилюля с иконкой часов */
 .bundle-badge-soon {
-    -fx-text-fill: #A4ABB3;
+    -fx-text-fill: #8BF3B6;
     -fx-font-size: 10px;
     -fx-font-weight: bold;
-    -fx-background-color: rgba(48, 54, 59, 0.60);
+    -fx-background-color: linear-gradient(to right,
+        rgba(53, 209, 123, 0.24), rgba(53, 209, 123, 0.08));
     -fx-background-radius: 999;
-    -fx-border-color: #30363B;
+    -fx-border-color: rgba(53, 209, 123, 0.48);
     -fx-border-radius: 999;
     -fx-border-width: 1;
-    -fx-padding: 2 8 2 8;
+    -fx-padding: 3 10 3 8;
+    -fx-effect: dropshadow(three-pass-box, rgba(53, 209, 123, 0.28),
+        9, 0, 0, 2);
 }
 
 .bundle-card-soon {
@@ -2780,12 +2940,18 @@
     -fx-font-size: 12px;
 }
 .placeholder-badge {
-    -fx-text-fill: #65E99A;
-    -fx-font-size: 9px;
+    -fx-text-fill: #8BF3B6;
+    -fx-font-size: 9.5px;
     -fx-font-weight: bold;
-    -fx-background-color: rgba(53, 209, 123, 0.16);
+    -fx-background-color: linear-gradient(to right,
+        rgba(53, 209, 123, 0.24), rgba(53, 209, 123, 0.08));
     -fx-background-radius: 999;
-    -fx-padding: 4 10 4 10;
+    -fx-border-color: rgba(53, 209, 123, 0.48);
+    -fx-border-radius: 999;
+    -fx-border-width: 1;
+    -fx-padding: 5 13 5 10;
+    -fx-effect: dropshadow(three-pass-box, rgba(53, 209, 123, 0.28),
+        10, 0, 0, 2);
 }
 .empty-hint {
     -fx-text-fill: #737B84;
