@@ -3651,27 +3651,40 @@
     -fx-background-radius: 16;
     -fx-border-color: #30363B;
     -fx-border-radius: 16;
-    -fx-border-width: 1;
+    -fx-border-width: 1.5;
     -fx-cursor: hand;
     -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.38), 14, 0.14, 0, 5);
 }
 
 .build-card:hover {
-    -fx-border-color: #4A5259;
+    -fx-border-color: rgba(53, 209, 123, 0.45);
     -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.46), 18, 0.16, 0, 6);
 }
 
-.build-card-selected {
+.build-card.build-card-selected,
+.build-card.build-card-selected:hover {
     -fx-border-color: #35D17B;
     -fx-border-width: 1.5;
     -fx-effect: dropshadow(gaussian, rgba(53, 209, 123, 0.16), 16, 0.15, 0, 4);
 }
 
-/* Обложка скругляется по радиусу карточки; сама карточка не обрезается,
-   чтобы выбранная зелёная рамка рисовалась целиком. */
-.build-cover {
+/* Текстовая обложка для сборок без картинки (режим plain) */
+.build-cover-plain {
+    -fx-background-color: linear-gradient(to bottom right,
+        #1A2B22 0%, #101418 58%, #0C0F12 100%);
     -fx-background-radius: 16;
-    -fx-background-insets: 0;
+}
+
+.build-cover-version {
+    -fx-text-fill: rgba(234, 251, 241, 0.92);
+    -fx-font-size: 26px;
+    -fx-font-weight: 800;
+}
+
+.build-cover-caption {
+    -fx-text-fill: #8BF3B6;
+    -fx-font-size: 10.5px;
+    -fx-font-weight: bold;
 }
 
 .build-top-shade {

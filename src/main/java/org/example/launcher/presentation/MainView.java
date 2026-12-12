@@ -1414,6 +1414,7 @@ public class MainView {
                 buildCardInfo(profile),
                 profile.isVanilla()
                         ? "Vanilla" : profile.loaderType().displayName(),
+                profile.minecraftVersion(),
                 homeCover(profile),
                 selected,
                 favoriteInstanceIds.contains(profile.id()),

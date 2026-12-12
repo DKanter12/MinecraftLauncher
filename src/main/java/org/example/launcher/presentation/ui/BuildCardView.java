@@ -3,6 +3,7 @@ package org.example.launcher.presentation.ui;
 import javafx.animation.ScaleTransition;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
@@ -13,6 +14,7 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
+import javafx.scene.shape.Rectangle;
 import javafx.util.Duration;
 
 import org.example.launcher.i18n.Lang;
@@ -24,7 +26,8 @@ import org.example.launcher.i18n.Lang;
 public final class BuildCardView extends StackPane {
 
     public BuildCardView(String id, String name, String info, String loader,
-                         Image cover, boolean selected, boolean favorite,
+                         String version, Image cover, boolean selected,
+                         boolean favorite,
                          Runnable onSelect, Runnable onPlay, Runnable onFavorite,
                          Runnable onOpenFolder) {
         setUserData(id);
@@ -36,11 +39,7 @@ public final class BuildCardView extends StackPane {
             getStyleClass().add("build-card-selected");
         }
 
-        Region coverRegion = new Region();
-        coverRegion.getStyleClass().add("build-cover");
-        coverRegion.setMouseTransparent(true);
-        UiImages.cover(coverRegion, cover);
-        getChildren().add(coverRegion);
+        getChildren().add(coverNode(version, loader, cover));
 
         Region shade = new Region();
         shade.getStyleClass().add("build-shade");
@@ -135,16 +134,41 @@ public final class BuildCardView extends StackPane {
                 onPlay.run();
             }
         });
-        setOnMouseEntered(e -> animateScale(1.015));
-        setOnMouseExited(e -> animateScale(1.0));
     }
 
-    private void animateScale(double target) {
-        ScaleTransition transition = new ScaleTransition(
-                Duration.millis(160), this);
-        transition.setToX(target);
-        transition.setToY(target);
-        transition.play();
+    /**
+     * Обложка карточки: присвоенное фото либо текстовая заглушка
+     * с версией и загрузчиком (стиль «plain»).
+     */
+    private Node coverNode(String version, String loader, Image cover) {
+        if (cover != null && !cover.isError()) {
+            Region region = new Region();
+            UiImages.cover(region, cover);
+            // Скругляем только саму обложку: рамка карточки
+            // (в т.ч. зелёная у выбранной) остаётся целой.
+            Rectangle clip = new Rectangle();
+            clip.setArcWidth(30);
+            clip.setArcHeight(30);
+            clip.widthProperty().bind(region.widthProperty());
+            clip.heightProperty().bind(region.heightProperty());
+            region.setClip(clip);
+            region.setMouseTransparent(true);
+            return region;
+        }
+        Label versionLabel = new Label(version == null ? "" : version);
+        versionLabel.getStyleClass().add("build-cover-version");
+        Label caption = new Label(loader == null ? "" : loader);
+        caption.getStyleClass().add("build-cover-caption");
+        VBox text = new VBox(3, versionLabel, caption);
+        text.setAlignment(Pos.CENTER);
+        text.setTranslateY(-4);
+        Node glyph = Icons.of("cube", 104, Color.web("#8BF3B6", 0.10));
+        StackPane.setAlignment(glyph, Pos.CENTER_RIGHT);
+        StackPane.setMargin(glyph, new Insets(0, 4, 22, 0));
+        StackPane plain = new StackPane(glyph, text);
+        plain.getStyleClass().add("build-cover-plain");
+        plain.setMouseTransparent(true);
+        return plain;
     }
 
     private void animatePlay(Button play, double target) {
