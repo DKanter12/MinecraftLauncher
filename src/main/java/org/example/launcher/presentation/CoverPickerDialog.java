@@ -38,7 +38,8 @@ public final class CoverPickerDialog extends Stage {
     /** Должен совпадать с пулом обложек MainView. */
     private static final String[] PHOTOS = {
             "castle", "vanilla", "hardcore", "skyblock", "forest",
-            "sunset", "cherry", "night", "autumn", "mountain"};
+            "sunset", "cherry", "night", "autumn", "mountain",
+            "hero", "update"};
 
     private static final double TILE_W = 152;
     private static final double TILE_H = 86;
