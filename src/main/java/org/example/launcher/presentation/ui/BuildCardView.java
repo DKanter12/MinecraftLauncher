@@ -42,13 +42,6 @@ public final class BuildCardView extends StackPane {
         UiImages.cover(coverRegion, cover);
         getChildren().add(coverRegion);
 
-        javafx.scene.shape.Rectangle clip = new javafx.scene.shape.Rectangle();
-        clip.setArcWidth(32);
-        clip.setArcHeight(32);
-        clip.widthProperty().bind(widthProperty());
-        clip.heightProperty().bind(heightProperty());
-        setClip(clip);
-
         Region shade = new Region();
         shade.getStyleClass().add("build-shade");
         shade.setMouseTransparent(true);

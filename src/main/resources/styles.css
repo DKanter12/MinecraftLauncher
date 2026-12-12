@@ -2014,6 +2014,33 @@
     -fx-text-alignment: center;
 }
 
+/* Дополнительные способы импорта: папка и датапак */
+.import-action-card {
+    -fx-background-color: #1B1E22;
+    -fx-background-radius: 14;
+    -fx-border-color: #30363B;
+    -fx-border-radius: 14;
+    -fx-border-width: 1;
+    -fx-padding: 16 18 16 18;
+    -fx-cursor: hand;
+}
+
+.import-action-card:hover {
+    -fx-border-color: rgba(53, 209, 123, 0.55);
+    -fx-background-color: #1F2328;
+}
+
+.import-action-title {
+    -fx-text-fill: #F2F4F5;
+    -fx-font-size: 14px;
+    -fx-font-weight: 700;
+}
+
+.import-action-hint {
+    -fx-text-fill: #A4ABB3;
+    -fx-font-size: 12px;
+}
+
 /* Инфо-панель с подсказками (шаги импорта + справка) */
 .import-guide-card {
     -fx-background-color: #1B1E22;
@@ -3638,6 +3665,13 @@
     -fx-border-color: #35D17B;
     -fx-border-width: 1.5;
     -fx-effect: dropshadow(gaussian, rgba(53, 209, 123, 0.16), 16, 0.15, 0, 4);
+}
+
+/* Обложка скругляется по радиусу карточки; сама карточка не обрезается,
+   чтобы выбранная зелёная рамка рисовалась целиком. */
+.build-cover {
+    -fx-background-radius: 16;
+    -fx-background-insets: 0;
 }
 
 .build-top-shade {

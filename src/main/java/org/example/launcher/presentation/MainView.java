@@ -5,6 +5,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
@@ -23,6 +24,8 @@ import java.util.TimerTask;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -41,6 +44,7 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonType;
+import javafx.scene.control.ChoiceDialog;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.ProgressIndicator;
 import javafx.scene.control.ProgressBar;
@@ -78,6 +82,7 @@ import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Rectangle;
 import javafx.stage.FileChooser;
+import javafx.stage.DirectoryChooser;
 import javafx.stage.Stage;
 import javafx.scene.input.DragEvent;
 import javafx.scene.input.Dragboard;
@@ -200,10 +205,6 @@ public class MainView {
         IMPORT, CREATE, SETTINGS
     }
 
-    private enum InstanceStatus {
-        ANY, NEVER, PLAYED, FAILED, RUNNING
-    }
-
     private View currentView = View.HOME;
     /** Табы Header: текстовые + иконочные (профили, настройки). */
     private final List<Button> headerTabs = new ArrayList<>();
@@ -220,11 +221,8 @@ public class MainView {
     private FlowPane instanceCards;
     private ScrollPane instancesScroll;
     private HBox instanceFilterChips;
-    private HBox instanceStatusChips;
     private Label instanceCountLabel;
     private ToggleGroup instanceFilterGroup;
-    private ToggleGroup instanceStatusFilterGroup;
-    private InstanceStatus instanceStatusFilter = InstanceStatus.ANY;
     private String selectedInstanceId;
     private String instanceSearchText = "";
     private ModLoaderType instanceLoaderFilter;
@@ -1332,12 +1330,61 @@ public class MainView {
                         () -> onEditProfile(featured),
                         this::showBuildChooser));
             } else {
-                Label hint = new Label(Lang.tr("home.nobuilds"));
-                hint.getStyleClass().add("empty-hint");
-                homeLastBuildSlot.getChildren().add(hint);
+                homeLastBuildSlot.getChildren().add(buildEmptyFeaturedCard());
             }
         }
         updateSidebarAccount();
+    }
+
+    /**
+     * Карточка выбранной сборки, когда сборок ещё нет: вместо кнопки
+     * «Играть» предлагает сразу создать первую сборку.
+     */
+    private StackPane buildEmptyFeaturedCard() {
+        Label art = new Label();
+        art.setGraphic(Icons.of("builds", 30, Color.web("#7DF0AC")));
+        StackPane artWrap = new StackPane(art);
+        artWrap.getStyleClass().add("featured-art");
+        artWrap.setMinSize(66, 66);
+        artWrap.setPrefSize(66, 66);
+        artWrap.setMaxSize(66, 66);
+
+        Label name = new Label(Lang.tr("home.mybuilds"));
+        name.getStyleClass().add("featured-name");
+        Label info = new Label(Lang.tr("home.nobuilds"));
+        info.getStyleClass().add("featured-info");
+        info.setWrapText(true);
+        VBox text = new VBox(5, name, info);
+        text.setAlignment(Pos.CENTER_LEFT);
+        HBox.setHgrow(text, Priority.ALWAYS);
+
+        HBox top = new HBox(13, artWrap, text);
+        top.setAlignment(Pos.CENTER_LEFT);
+
+        Region divider = new Region();
+        divider.getStyleClass().add("featured-divider");
+
+        Label createText = new Label(Lang.tr("instances.create"));
+        createText.getStyleClass().add("featured-play-text");
+        Button create = new Button();
+        create.setGraphic(createText);
+        create.getStyleClass().add("featured-play");
+        create.setMaxWidth(Double.MAX_VALUE);
+        create.setMinHeight(52);
+        create.setPrefHeight(52);
+        create.setMaxHeight(52);
+        create.setOnAction(e -> onNewInstance());
+
+        VBox content = new VBox(8, top, divider, create);
+        content.setPadding(new Insets(12, 18, 11, 18));
+        content.setAlignment(Pos.CENTER_LEFT);
+
+        StackPane card = new StackPane(content);
+        card.getStyleClass().add("featured-card");
+        card.setMinSize(600, 164);
+        card.setPrefSize(620, 164);
+        card.setMaxSize(660, 164);
+        return card;
     }
 
     /** Сортировка «последний запуск, затем имя». */
@@ -1584,6 +1631,21 @@ public class MainView {
         importDropzone.setOnDragExited(e -> importDropzone
                 .getStyleClass().remove("dropzone-active"));
 
+        // Дополнительные источники импорта: папка сборки и датапак.
+        VBox folderAction = importActionCard("folder",
+                Lang.tr("import.folder.button"),
+                Lang.tr("import.folder.hint"),
+                this::chooseImportFolder);
+        VBox datapackAction = importActionCard("file",
+                Lang.tr("import.datapack.button"),
+                Lang.tr("import.datapack.hint"),
+                this::chooseImportDatapack);
+        HBox actions = new HBox(16, folderAction, datapackAction);
+        for (var child : actions.getChildren()) {
+            HBox.setHgrow(child, Priority.ALWAYS);
+        }
+        actions.setMaxWidth(Double.MAX_VALUE);
+
         // --- Инфо-панель: как экспортировать и импортировать сборки ---
         Label guideTitle = new Label(Lang.tr("import.guide.title"));
         guideTitle.getStyleClass().add("import-guide-title");
@@ -1618,9 +1680,27 @@ public class MainView {
         }
         info.setMaxWidth(Double.MAX_VALUE);
 
-        VBox view = new VBox(20, importDropzone, importStatusLabel, info);
+        VBox view = new VBox(20, importDropzone, actions,
+                importStatusLabel, info);
         view.setPadding(new Insets(32));
         return view;
+    }
+
+    /** Кликабельная карточка дополнительного способа импорта. */
+    private VBox importActionCard(String iconName, String title,
+                                  String hint, Runnable action) {
+        Label icon = new Label();
+        icon.setGraphic(Icons.of(iconName, 22, Color.web("#7DF0AC")));
+        Label titleLabel = new Label(title);
+        titleLabel.getStyleClass().add("import-action-title");
+        Label hintLabel = new Label(hint);
+        hintLabel.getStyleClass().add("import-action-hint");
+        hintLabel.setWrapText(true);
+        VBox card = new VBox(7, icon, titleLabel, hintLabel);
+        card.getStyleClass().add("import-action-card");
+        card.setMaxWidth(Double.MAX_VALUE);
+        card.setOnMouseClicked(e -> action.run());
+        return card;
     }
 
     private void onImportDragOver(DragEvent event) {
@@ -1639,9 +1719,15 @@ public class MainView {
         boolean handled = false;
         if (board.hasFiles()) {
             for (java.io.File file : board.getFiles()) {
+                Path path = file.toPath();
+                if (file.isDirectory()) {
+                    importFolderAsBuild(path);
+                    handled = true;
+                    break;
+                }
                 String name = file.getName().toLowerCase(java.util.Locale.ROOT);
                 if (name.endsWith(".mrpack") || name.endsWith(".zip")) {
-                    startImport(file.toPath());
+                    routeImportFile(path);
                     handled = true;
                     break;
                 }
@@ -1666,7 +1752,260 @@ public class MainView {
         Stage owner = (Stage) root.getScene().getWindow();
         java.io.File file = chooser.showOpenDialog(owner);
         if (file != null) {
-            startImport(file.toPath());
+            routeImportFile(file.toPath());
+        }
+    }
+
+    /** Выбор обычной папки существующей сборки. */
+    private void chooseImportFolder() {
+        DirectoryChooser chooser = new DirectoryChooser();
+        chooser.setTitle(Lang.tr("import.folder.chooser"));
+        Path profiles = GameDirectory.defaultDirectory().root().resolve("profiles");
+        if (Files.isDirectory(profiles)) {
+            chooser.setInitialDirectory(profiles.toFile());
+        }
+        Stage owner = (Stage) root.getScene().getWindow();
+        java.io.File folder = chooser.showDialog(owner);
+        if (folder != null) {
+            importFolderAsBuild(folder.toPath());
+        }
+    }
+
+    /** Выбор .zip датапака для установки в выбранную сборку. */
+    private void chooseImportDatapack() {
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle(Lang.tr("import.datapack.chooser"));
+        chooser.getExtensionFilters().add(
+                new FileChooser.ExtensionFilter("Datapack (*.zip)", "*.zip"));
+        Stage owner = (Stage) root.getScene().getWindow();
+        java.io.File file = chooser.showOpenDialog(owner);
+        if (file != null) {
+            installDatapack(file.toPath());
+        }
+    }
+
+    /** Определяет тип архива: Modrinth-пак, датапак или обычная папка сборки. */
+    private void routeImportFile(Path pack) {
+        String name = pack.getFileName().toString()
+                .toLowerCase(java.util.Locale.ROOT);
+        if (name.endsWith(".mrpack") || isModrinthPack(pack)) {
+            startImport(pack);
+        } else if (isDatapackPack(pack)) {
+            installDatapack(pack);
+        } else {
+            startPlainArchiveImport(pack);
+        }
+    }
+
+    private static boolean isModrinthPack(Path pack) {
+        return zipContains(pack, "modrinth.index.json");
+    }
+
+    private static boolean isDatapackPack(Path pack) {
+        return zipContains(pack, "pack.mcmeta");
+    }
+
+    private static boolean zipContains(Path pack, String entryName) {
+        try (ZipFile zip = new ZipFile(pack.toFile())) {
+            return zip.getEntry(entryName) != null;
+        } catch (IOException | RuntimeException e) {
+            return false;
+        }
+    }
+
+    /**
+     * Обычный ZIP без манифеста Modrinth: распаковываем во временную папку
+     * и добавляем как сборку из папки (старый способ импорта).
+     */
+    private void startPlainArchiveImport(Path pack) {
+        importStatusLabel.setText(Lang.tr("import.zip.plain"));
+        Task<Path> task = new Task<>() {
+            @Override
+            protected Path call() throws Exception {
+                Path extracted = extractArchive(pack);
+                return unwrapSingleRoot(extracted);
+            }
+        };
+        task.setOnSucceeded(e -> {
+            Path folder = task.getValue();
+            LOG.info(() -> "Archive unpacked for folder import: " + folder);
+            importFolderAsBuild(folder);
+        });
+        task.setOnFailed(e -> {
+            Throwable cause = task.getException();
+            LOG.log(Level.WARNING, "Archive import failed", cause);
+            importStatusLabel.setText(Lang.tr("import.failed",
+                    cause == null ? "" : cause.getMessage()));
+        });
+        FxTasks.run("import-unzip", task);
+    }
+
+    /** Безопасная распаковка ZIP (защита от zip-slip). */
+    private static Path extractArchive(Path pack) throws IOException {
+        Path temp = Files.createTempDirectory("mdd-import-");
+        try (ZipFile zip = new ZipFile(pack.toFile())) {
+            var entries = zip.entries();
+            while (entries.hasMoreElements()) {
+                ZipEntry entry = entries.nextElement();
+                String name = entry.getName().replace('\\', '/');
+                if (name.isBlank() || name.startsWith("/")
+                        || name.contains("..") || name.contains(":")) {
+                    throw new IOException("Unsafe path in archive: " + name);
+                }
+                Path target = temp.resolve(name).normalize();
+                if (!target.startsWith(temp)) {
+                    throw new IOException("Unsafe path in archive: " + name);
+                }
+                if (entry.isDirectory()) {
+                    Files.createDirectories(target);
+                } else {
+                    Files.createDirectories(target.getParent());
+                    try (InputStream in = zip.getInputStream(entry)) {
+                        Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
+                    }
+                    target.toFile().deleteOnExit();
+                }
+            }
+        }
+        temp.toFile().deleteOnExit();
+        return temp;
+    }
+
+    /** Если архив содержит одну корневую папку — импортируем её содержимое. */
+    private static Path unwrapSingleRoot(Path dir) throws IOException {
+        try (var children = Files.list(dir)) {
+            List<Path> entries = children.toList();
+            if (entries.size() == 1 && Files.isDirectory(entries.get(0))) {
+                return entries.get(0);
+            }
+        }
+        return dir;
+    }
+
+    /**
+     * Импорт сборки из обычной папки: пользователь выбирает загрузчик и
+     * версию, после создания инстанса содержимое папки копируется в него.
+     */
+    private void importFolderAsBuild(Path source) {
+        if (manifestVersions.isEmpty()) {
+            importStatusLabel.setText(
+                    versionsLoadFailed ? Lang.tr("versions.retry")
+                            : Lang.tr("versions.wait"));
+            if (versionsLoadFailed) {
+                loadVersions();
+            }
+            return;
+        }
+        Stage owner = (Stage) root.getScene().getWindow();
+        NewInstanceDialog.Result result = NewInstanceDialog.show(
+                owner, modLoaderRegistry, manifestVersions);
+        if (result == null) {
+            return;
+        }
+        importStatusLabel.setText(Lang.tr("import.folder.running",
+                source.getFileName() == null ? source.toString()
+                        : source.getFileName().toString()));
+        LOG.info(() -> "Folder import started: " + source
+                + " -> " + result.name());
+        createInstance(result, false, source);
+    }
+
+    /**
+     * Установка датапака (.zip с pack.mcmeta) в миры выбранной сборки.
+     * Если миров ещё нет, архив кладётся в папку datapacks сборки.
+     */
+    private void installDatapack(Path pack) {
+        if (!isDatapackPack(pack)) {
+            importStatusLabel.setText(Lang.tr("import.datapack.invalid"));
+            return;
+        }
+        if (moddedProfiles.isEmpty()) {
+            importStatusLabel.setText(Lang.tr("import.datapack.no.builds"));
+            return;
+        }
+        Stage owner = (Stage) root.getScene().getWindow();
+        List<ModdedProfile> options = new ArrayList<>(moddedProfiles);
+        List<String> labels = new ArrayList<>();
+        for (ModdedProfile p : options) {
+            labels.add(p.name() + " \u2014 " + p.minecraftVersion() + " \u00b7 "
+                    + (p.isVanilla() ? "Vanilla"
+                            : p.loaderType().displayName()));
+        }
+        ChoiceDialog<String> dialog = new ChoiceDialog<>(labels.get(0), labels);
+        dialog.initOwner(owner);
+        dialog.setTitle(Lang.tr("import.datapack.title"));
+        dialog.setHeaderText(Lang.tr("import.datapack.header"));
+        dialog.setContentText(Lang.tr("import.datapack.build"));
+        Optional<String> chosen = dialog.showAndWait();
+        if (chosen.isEmpty()) {
+            return;
+        }
+        int index = labels.indexOf(chosen.get());
+        ModdedProfile target = options.get(Math.max(0, index));
+
+        String fileName = pack.getFileName().toString();
+        try {
+            Path gameDir = buildRepository.resolveGameDir(target);
+            List<Path> worlds = new ArrayList<>();
+            Path saves = gameDir.resolve("saves");
+            if (Files.isDirectory(saves)) {
+                try (var children = Files.list(saves)) {
+                    children.filter(Files::isDirectory)
+                            .filter(w -> Files.isRegularFile(w.resolve("level.dat")))
+                            .forEach(worlds::add);
+                }
+            }
+            if (worlds.isEmpty()) {
+                Path targetDir = gameDir.resolve("datapacks");
+                Files.createDirectories(targetDir);
+                Files.copy(pack, targetDir.resolve(fileName),
+                        StandardCopyOption.REPLACE_EXISTING);
+                importStatusLabel.setText(
+                        Lang.tr("import.datapack.no.worlds", fileName));
+            } else {
+                for (Path world : worlds) {
+                    Path targetDir = world.resolve("datapacks");
+                    Files.createDirectories(targetDir);
+                    Files.copy(pack, targetDir.resolve(fileName),
+                            StandardCopyOption.REPLACE_EXISTING);
+                }
+                importStatusLabel.setText(Lang.tr("import.datapack.done",
+                        fileName, worlds.size()));
+            }
+            statusLabel.setText(Lang.tr("import.datapack.status",
+                    fileName, target.name()));
+            LOG.info(() -> "Datapack installed: " + fileName + " -> "
+                    + target.id() + " (" + worlds.size() + " worlds)");
+        } catch (IOException | RuntimeException e) {
+            LOG.log(Level.WARNING, "Datapack install failed", e);
+            importStatusLabel.setText(Lang.tr("import.failed",
+                    e.getMessage() == null ? "" : e.getMessage()));
+        }
+    }
+
+    /** Копирует содержимое папки в игровой каталог созданной сборки. */
+    private static void copyDirectoryContents(Path source, Path target)
+            throws IOException {
+        Path src = source.toAbsolutePath().normalize();
+        Path dst = target.toAbsolutePath().normalize();
+        if (dst.startsWith(src) || src.startsWith(dst)) {
+            throw new IOException("Source and target folders overlap: "
+                    + src + " / " + dst);
+        }
+        try (var stream = Files.walk(src)) {
+            for (Path path : (Iterable<Path>) stream::iterator) {
+                if (path.equals(src)) {
+                    continue;
+                }
+                Path out = dst.resolve(src.relativize(path).toString());
+                if (Files.isDirectory(path)) {
+                    Files.createDirectories(out);
+                } else {
+                    Files.createDirectories(out.getParent());
+                    Files.copy(path, out, StandardCopyOption.REPLACE_EXISTING,
+                            StandardCopyOption.COPY_ATTRIBUTES);
+                }
+            }
         }
     }
 
@@ -1952,20 +2291,7 @@ public class MainView {
         }
         ScrollPane loaderScroll = chipScroll(instanceFilterChips);
 
-        // --- Статусы и сортировка: вторая аккуратная строка ---
-        instanceStatusChips = new HBox(8);
-        instanceStatusChips.setAlignment(Pos.CENTER_LEFT);
-        instanceStatusChips.getStyleClass().add("chip-row");
-        instanceStatusFilterGroup = new ToggleGroup();
-        addInstanceStatusChip(Lang.tr("status.any"), InstanceStatus.ANY);
-        addInstanceStatusChip(Lang.tr("status.never"), InstanceStatus.NEVER);
-        addInstanceStatusChip(Lang.tr("status.played"), InstanceStatus.PLAYED);
-        addInstanceStatusChip(Lang.tr("status.failed"), InstanceStatus.FAILED);
-        addInstanceStatusChip(Lang.tr("status.running"), InstanceStatus.RUNNING);
-        ScrollPane statusScroll = chipScroll(instanceStatusChips);
-        statusScroll.setMinWidth(0);
-        HBox.setHgrow(statusScroll, Priority.ALWAYS);
-
+        // --- Сортировка и число карточек в строке: вторая строка ---
         instanceSortCombo = new ComboBox<>();
         instanceSortCombo.getItems().addAll(
                 Lang.tr("sort.lastplayed"),
@@ -2026,7 +2352,9 @@ public class MainView {
         perRowBox.setAlignment(Pos.CENTER_RIGHT);
         perRowBox.setMinWidth(Region.USE_PREF_SIZE);
 
-        HBox statusRow = new HBox(12, statusScroll, perRowBox, sortBox);
+        Region statusSpacer = new Region();
+        HBox.setHgrow(statusSpacer, Priority.ALWAYS);
+        HBox statusRow = new HBox(12, statusSpacer, perRowBox, sortBox);
         statusRow.setAlignment(Pos.CENTER_LEFT);
         statusRow.getStyleClass().add("filter-toolbar");
 
@@ -2139,39 +2467,6 @@ public class MainView {
         return chip;
     }
 
-    /** Чип статуса сборки: «Все / Не запускались / Запускались / Ошибка / Запущены». */
-    private ToggleButton makeInstanceStatusChip(String text,
-                                                InstanceStatus status) {
-        long count = moddedProfiles.stream()
-                .filter(p -> matchesStatus(p, status)).count();
-        StackPane iconBox = filterIconBox(statusDot(status));
-        Label nameLabel = new Label(text);
-        nameLabel.getStyleClass().add("filter-chip-text");
-        nameLabel.setMouseTransparent(true);
-        Label countBadge = new Label(String.valueOf(count));
-        countBadge.getStyleClass().add("count-badge");
-        countBadge.setMouseTransparent(true);
-        HBox content = new HBox(7, iconBox, nameLabel, countBadge);
-        content.setAlignment(Pos.CENTER_LEFT);
-
-        ToggleButton chip = new ToggleButton();
-        chip.setContentDisplay(javafx.scene.control.ContentDisplay.GRAPHIC_ONLY);
-        chip.setGraphic(content);
-        chip.getStyleClass().add("filter-chip");
-        chip.setToggleGroup(instanceStatusFilterGroup);
-        chip.setUserData(status);
-        chip.setSelected(status == InstanceStatus.ANY);
-        chip.setOnAction(e -> {
-            if (!chip.isSelected()) {
-                chip.setSelected(true);
-                return;
-            }
-            instanceStatusFilter = (InstanceStatus) chip.getUserData();
-            refreshInstanceCards();
-        });
-        return chip;
-    }
-
     /** Квадратная ячейка иконки, чтобы все чипы были одной высоты. */
     private static StackPane filterIconBox(javafx.scene.Node icon) {
         StackPane box = new StackPane(icon);
@@ -2180,36 +2475,6 @@ public class MainView {
         box.setPrefSize(17, 17);
         box.setMaxSize(17, 17);
         return box;
-    }
-
-    /** Цветной индикатор состояния в чипе статуса. */
-    private Region statusDot(InstanceStatus status) {
-        Region dot = new Region();
-        dot.getStyleClass().addAll("status-dot",
-                switch (status) {
-                    case ANY -> "status-dot-any";
-                    case NEVER -> "status-dot-never";
-                    case PLAYED -> "status-dot-played";
-                    case FAILED -> "status-dot-failed";
-                    case RUNNING -> "status-dot-running";
-                });
-        return dot;
-    }
-
-    private void addInstanceStatusChip(String text, InstanceStatus status) {
-        instanceStatusChips.getChildren().add(
-                makeInstanceStatusChip(text, status));
-    }
-
-    /** Совпадает ли сборка с выбранным статусом. */
-    private boolean matchesStatus(ModdedProfile profile, InstanceStatus status) {
-        return switch (status) {
-            case ANY -> true;
-            case NEVER -> profile.lastPlayedTime().isEmpty();
-            case PLAYED -> profile.lastPlayedTime().isPresent();
-            case FAILED -> profile.id().equals(lastFailedProfileId);
-            case RUNNING -> profile.id().equals(launchingProfileId);
-        };
     }
 
     private void addInstanceFilterChip(String text, ModLoaderType loader) {
@@ -2232,36 +2497,7 @@ public class MainView {
         }
         instanceFilterChips.getChildren().setAll(chips);
         instanceLoaderFilter = keep;
-
-        if (instanceStatusChips != null) {
-            InstanceStatus keepStatus = instanceStatusFilter;
-            instanceStatusFilterGroup = new ToggleGroup();
-            List<ToggleButton> statusChips = new ArrayList<>();
-            statusChips.add(makeInstanceStatusChip(
-                    Lang.tr("status.any"), InstanceStatus.ANY));
-            statusChips.add(makeInstanceStatusChip(
-                    Lang.tr("status.never"), InstanceStatus.NEVER));
-            statusChips.add(makeInstanceStatusChip(
-                    Lang.tr("status.played"), InstanceStatus.PLAYED));
-            statusChips.add(makeInstanceStatusChip(
-                    Lang.tr("status.failed"), InstanceStatus.FAILED));
-            statusChips.add(makeInstanceStatusChip(
-                    Lang.tr("status.running"), InstanceStatus.RUNNING));
-            instanceStatusChips.getChildren().setAll(statusChips);
-            instanceStatusFilter = keepStatus;
-            syncInstanceStatusChips();
-        }
         syncInstanceFilterChips();
-    }
-
-    /** Отражает {@link #instanceStatusFilter} в чипах статуса. */
-    private void syncInstanceStatusChips() {
-        if (instanceStatusChips == null) return;
-        for (var node : instanceStatusChips.getChildren()) {
-            if (node instanceof ToggleButton chip) {
-                chip.setSelected(chip.getUserData() == instanceStatusFilter);
-            }
-        }
     }
 
     /**
@@ -2440,9 +2676,7 @@ public class MainView {
         // После установки новой сборки показываем «Все»: карточка
         // точно видна независимо от того, какие чипы фильтра стояли
         instanceLoaderFilter = null;
-        instanceStatusFilter = InstanceStatus.ANY;
         syncInstanceFilterChips();
-        syncInstanceStatusChips();
         if (!instanceSearchField.getText().isEmpty()) {
             instanceSearchField.clear();
         }
@@ -2717,9 +2951,6 @@ public class MainView {
                     && p.loaderType() != instanceLoaderFilter) {
                 continue;
             }
-            if (!matchesStatus(p, instanceStatusFilter)) {
-                continue;
-            }
             if (!instanceSearchText.isEmpty()) {
                 String haystack = (p.name() + " " + p.minecraftVersion()
                         + " " + p.loaderType().displayName()
@@ -2771,13 +3002,11 @@ public class MainView {
     /** Сбрасывает поиск и фильтры, возвращая полный список сборок. */
     private void resetInstanceFilters() {
         instanceLoaderFilter = null;
-        instanceStatusFilter = InstanceStatus.ANY;
         instanceSearchText = "";
         if (instanceSearchField != null && !instanceSearchField.getText().isEmpty()) {
             instanceSearchField.clear();
         }
         syncInstanceFilterChips();
-        syncInstanceStatusChips();
         refreshInstanceCards();
     }
 
@@ -6068,6 +6297,17 @@ public class MainView {
      */
     private void createInstance(NewInstanceDialog.Result result,
                                 boolean playWhenReady) {
+        createInstance(result, playWhenReady, null);
+    }
+
+    /**
+     * @param playWhenReady запустить инстанс сразу после создания
+     * @param copySource    папка, содержимое которой нужно перенести в
+     *                      созданную сборку (импорт), либо {@code null}
+     */
+    private void createInstance(NewInstanceDialog.Result result,
+                                boolean playWhenReady,
+                                Path copySource) {
         Build build = new Build(
                 result.name(),
                 result.mcVersion().id(),
@@ -6116,7 +6356,15 @@ public class MainView {
                 // Весь пайплайн — в CreateBuildUseCase:
                 // isVersionDownloaded -> downloadVersion + повторная проверка
                 // -> createBuildDirectory + populateBuildDirectories
-                return createBuildUseCase.createBuild(request, progressDialog);
+                ModdedProfile profile = createBuildUseCase.createBuild(
+                        request, progressDialog);
+                if (copySource != null) {
+                    Path gameDir = buildRepository.resolveGameDir(profile);
+                    LOG.info(() -> "Copying imported folder " + copySource
+                            + " -> " + gameDir);
+                    copyDirectoryContents(copySource, gameDir);
+                }
+                return profile;
             }
         };
         task.setOnSucceeded(e -> {
