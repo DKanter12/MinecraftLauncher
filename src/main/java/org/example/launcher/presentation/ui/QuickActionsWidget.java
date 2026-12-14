@@ -17,11 +17,11 @@ import javafx.util.Duration;
 
 import org.example.launcher.i18n.Lang;
 
-/** Панель быстрых действий: папка, импорт, сервер, настройки. */
+/** Панель быстрых действий: папка, импорт сборки, настройки. */
 public final class QuickActionsWidget extends VBox {
 
     public QuickActionsWidget(Runnable openFolder, Runnable importBuild,
-                              Runnable server, Runnable settings) {
+                              Runnable settings) {
         getStyleClass().add("quick-widget");
         setMinHeight(196);
         setPrefHeight(196);
@@ -45,10 +45,11 @@ public final class QuickActionsWidget extends VBox {
         right.setHalignment(HPos.LEFT);
         grid.getColumnConstraints().addAll(left, right);
 
+        // Действия со сборками стоят рядом, настройки — отдельной
+        // широкой строкой ниже, чтобы не оставалось пустой ячейки.
         grid.add(action("folder", "home.quick.folder", openFolder), 0, 0);
         grid.add(action("download", "home.quick.import", importBuild), 1, 0);
-        grid.add(action("server", "home.quick.server", server), 0, 1);
-        grid.add(action("settings", "home.quick.settings", settings), 1, 1);
+        grid.add(action("settings", "home.quick.settings", settings), 0, 1, 2, 1);
 
         getChildren().addAll(head, grid);
         setSpacing(12);

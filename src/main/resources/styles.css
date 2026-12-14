@@ -3253,6 +3253,11 @@
     -fx-text-fill: #F2F4F5;
 }
 
+/* Уведомления и Discord внизу сайдбара (вместо верхней панели). */
+.sidebar-utilities {
+    -fx-padding: 0 2 0 2;
+}
+
 .sidebar-account {
     -fx-background-color: #171B1F;
     -fx-background-radius: 15;
@@ -3708,14 +3713,6 @@
     -fx-background-color: linear-gradient(to top right,
         rgba(53, 209, 123, 0.10) 0%,
         rgba(53, 209, 123, 0.015) 55%);
-}
-
-.build-selected-stripe {
-    -fx-background-color: #35D17B;
-    -fx-background-radius: 4 0 0 4;
-    -fx-min-width: 3;
-    -fx-pref-width: 3;
-    -fx-max-width: 3;
 }
 
 .build-loader-badge {

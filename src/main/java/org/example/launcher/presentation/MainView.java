@@ -248,9 +248,6 @@ public class MainView {
     private VBox modsView;
     private VBox resourcePacksView;
     private StackPane mainBackdrop;
-    private HBox mainTopbar;
-    private TextField globalSearchField;
-    private HBox topbarSearchBox;
     private ScrollPane homeScroll;
     private StackPane homeLastBuildSlot;
     private GridPane homeBuildsGrid;
@@ -464,7 +461,6 @@ public class MainView {
         root = new BorderPane();
         root.getStyleClass().add("root-pane");
 
-        mainTopbar = buildMainTopbar();
         homeView = buildHomeView();
         instancesView = buildInstancesView();
         modsView = buildPlaceholderView(
@@ -487,7 +483,6 @@ public class MainView {
         mainBackdrop = buildMainBackdrop();
         StackPane content = new StackPane(mainBackdrop, viewStack);
         BorderPane main = new BorderPane(content);
-        main.setTop(mainTopbar);
         main.setBottom(buildFooter());
         main.getStyleClass().add("main-shell");
 
@@ -595,8 +590,9 @@ public class MainView {
         VBox.setVgrow(spacer, Priority.ALWAYS);
 
         VBox accountCard = buildSidebarAccount();
+        VBox bottomBlock = new VBox(10, buildSidebarUtilities(), accountCard);
 
-        VBox sidebar = new VBox(20, brand, navBlock, spacer, accountCard);
+        VBox sidebar = new VBox(20, brand, navBlock, spacer, bottomBlock);
         sidebar.getStyleClass().add("app-sidebar");
         sidebar.setPrefWidth(244);
         sidebar.setMinWidth(244);
@@ -911,39 +907,11 @@ public class MainView {
         return button;
     }
 
-    /** Верхняя панель: глобальный поиск, уведомления, Discord и окно. */
-    private HBox buildMainTopbar() {
-        globalSearchField = new TextField();
-        globalSearchField.setPromptText(Lang.tr("search.global"));
-        globalSearchField.getStyleClass().add("global-search");
-        globalSearchField.setMaxWidth(Double.MAX_VALUE);
-        HBox.setHgrow(globalSearchField, Priority.ALWAYS);
-        globalSearchField.setOnAction(e -> {
-            String text = globalSearchField.getText();
-            instanceSearchText = text == null ? ""
-                    : text.trim().toLowerCase();
-            if (instanceSearchField != null) {
-                instanceSearchField.setText(text);
-            }
-            showView(View.INSTANCES);
-        });
-
-        StackPane searchIcon = new StackPane(
-                Icons.of("search", 17, Color.web("#8F979F")));
-        searchIcon.getStyleClass().add("search-icon");
-        searchIcon.setMinSize(19, 19);
-        searchIcon.setPrefSize(19, 19);
-        HBox searchBox = new HBox(9, searchIcon, globalSearchField);
-        searchBox.setAlignment(Pos.CENTER_LEFT);
-        searchBox.getStyleClass().add("search-box");
-        searchBox.setMinWidth(240);
-        searchBox.setPrefWidth(520);
-        searchBox.setMaxWidth(560);
-        topbarSearchBox = searchBox;
-
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-
+    /**
+     * Утилиты, которые раньше жили в верхней панели: уведомления и
+     * Discord. Перенесены в сайдбар, чтобы не держать пустую шапку.
+     */
+    private HBox buildSidebarUtilities() {
         Button notifications = topbarIconButton("bell", "home.notifications");
         topbarNotificationDot = new Region();
         topbarNotificationDot.getStyleClass().add("topbar-dot");
@@ -963,20 +931,16 @@ public class MainView {
         discord.getStyleClass().add("topbar-icon-discord");
         discord.setOnAction(e -> openLink("https://discord.gg/minecraft"));
 
-        Region divider = new Region();
-        divider.getStyleClass().add("topbar-divider");
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        HBox windowControls = buildWindowControls();
-
-        HBox bar = new HBox(10, searchBox, spacer, bellWrap, discord,
-                divider, windowControls);
-        bar.setAlignment(Pos.CENTER_LEFT);
-        bar.setPadding(new Insets(8, 16, 8, 24));
-        bar.getStyleClass().addAll("main-topbar", "window-drag");
-        return bar;
+        HBox row = new HBox(8, bellWrap, discord, spacer);
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.getStyleClass().add("sidebar-utilities");
+        return row;
     }
 
-    /** Компактная иконочная кнопка шапки. */
+    /** Компактная иконочная кнопка сайдбара. */
     private Button topbarIconButton(String icon, String tooltipKey) {
         Button button = new Button();
         button.setGraphic(Icons.of(icon, 18, Color.web("#A4ABB3")));
@@ -1009,47 +973,6 @@ public class MainView {
             statusLabel.setText(Lang.tr("settings.open.failed",
                     ex.getMessage()));
         }
-    }
-
-    /** Кнопки свернуть / развернуть / закрыть для окна без системной рамки. */
-    private HBox buildWindowControls() {
-        Button minimize = new Button();
-        minimize.setGraphic(Icons.of("minus", 14, Color.web("#A4ABB3")));
-        minimize.getStyleClass().add("window-button");
-        minimize.setTooltip(new Tooltip(Lang.tr("window.minimize")));
-        minimize.setOnAction(e -> {
-            Stage stage = currentStage();
-            if (stage != null) stage.setIconified(true);
-        });
-
-        Button maximize = new Button();
-        maximize.setGraphic(Icons.of("square", 12, Color.web("#A4ABB3")));
-        maximize.getStyleClass().add("window-button");
-        maximize.setTooltip(new Tooltip(Lang.tr("window.maximize")));
-        maximize.setOnAction(e -> {
-            Stage stage = currentStage();
-            if (stage != null) stage.setMaximized(!stage.isMaximized());
-        });
-
-        Button close = new Button();
-        close.setGraphic(Icons.of("x", 14, Color.web("#A4ABB3")));
-        close.getStyleClass().addAll("window-button", "window-button-close");
-        close.setTooltip(new Tooltip(Lang.tr("window.close")));
-        close.setOnAction(e -> {
-            Stage stage = currentStage();
-            if (stage != null) stage.close();
-        });
-
-        HBox controls = new HBox(4, minimize, maximize, close);
-        controls.setAlignment(Pos.CENTER_RIGHT);
-        controls.getStyleClass().add("window-controls");
-        return controls;
-    }
-
-    private Stage currentStage() {
-        return root != null && root.getScene() != null
-                && root.getScene().getWindow() instanceof Stage stage
-                ? stage : null;
     }
 
     /** Затемняющая подложка под контентом (градиент + декор Creeper). */
@@ -1189,7 +1112,6 @@ public class MainView {
         QuickActionsWidget quick = new QuickActionsWidget(
                 this::openRootFolder,
                 () -> showView(View.IMPORT),
-                () -> showView(View.SERVER),
                 () -> showView(View.SETTINGS));
         quick.setMinWidth(440);
         quick.setPrefWidth(470);
@@ -2276,8 +2198,11 @@ public class MainView {
 
         Region topSpacer = new Region();
         HBox.setHgrow(topSpacer, Priority.ALWAYS);
+        // Слева — название раздела; справа — поиск, переход в каталог
+        // и главное действие «Создать». Массовый выбор вынесен во
+        // вторую строку, чтобы его нельзя было нажать случайно.
         HBox topRow = new HBox(12, titleRow, topSpacer, searchWrap,
-                catalogButton, bulkButton, createBuildButton);
+                catalogButton, createBuildButton);
         topRow.setAlignment(Pos.CENTER_LEFT);
         topRow.getStyleClass().add("page-toolbar");
 
@@ -2355,7 +2280,8 @@ public class MainView {
 
         Region statusSpacer = new Region();
         HBox.setHgrow(statusSpacer, Priority.ALWAYS);
-        HBox statusRow = new HBox(12, statusSpacer, perRowBox, sortBox);
+        HBox statusRow = new HBox(12, bulkButton, statusSpacer, perRowBox,
+                sortBox);
         statusRow.setAlignment(Pos.CENTER_LEFT);
         statusRow.getStyleClass().add("filter-toolbar");
 
@@ -2532,19 +2458,6 @@ public class MainView {
         updateSidebarPill(view);
         if (mainBackdrop != null) {
             mainBackdrop.setVisible(view == View.HOME);
-        }
-        if (mainTopbar != null) {
-            mainTopbar.getStyleClass().remove("main-topbar-home");
-            if (view == View.HOME) {
-                mainTopbar.getStyleClass().add("main-topbar-home");
-            }
-        }
-        // На странице сборок поиск живёт в её собственной шапке,
-        // поэтому верхний глобальный поиск не дублируем.
-        if (topbarSearchBox != null) {
-            boolean showGlobalSearch = view != View.INSTANCES;
-            topbarSearchBox.setVisible(showGlobalSearch);
-            topbarSearchBox.setManaged(showGlobalSearch);
         }
         // Плавное появление страницы (быстрый fade, не мешает работе)
         animateViewIn(switch (view) {
@@ -4407,9 +4320,6 @@ public class MainView {
         }
         if (instanceSearchField != null) {
             instanceSearchField.setPromptText(Lang.tr("search.instances"));
-        }
-        if (globalSearchField != null) {
-            globalSearchField.setPromptText(Lang.tr("search.global"));
         }
         if (accountCombo != null) {
             accountCombo.setPromptText(Lang.tr("account.none"));

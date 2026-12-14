@@ -56,12 +56,6 @@ public final class BuildCardView extends StackPane {
             tint.getStyleClass().add("build-selected-tint");
             tint.setMouseTransparent(true);
             getChildren().add(tint);
-
-            Region stripe = new Region();
-            stripe.getStyleClass().add("build-selected-stripe");
-            stripe.setMouseTransparent(true);
-            StackPane.setAlignment(stripe, Pos.CENTER_LEFT);
-            getChildren().add(stripe);
         }
 
         Label loaderBadge = new Label(loader);

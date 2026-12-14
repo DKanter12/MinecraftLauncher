@@ -16,7 +16,6 @@ import org.example.launcher.infrastructure.filesystem.GameDirectory;
 import org.example.launcher.infrastructure.settings.FileSettingsRepository;
 import org.example.launcher.presentation.MainView;
 import org.example.launcher.presentation.ThemeManager;
-import org.example.launcher.presentation.WindowChrome;
 import org.example.launcher.presentation.ui.UiFonts;
 
 /**
@@ -74,13 +73,13 @@ public class LauncherApplication extends Application {
         Scene scene = new Scene(view.getView(), 1648, 928);
         ThemeManager.apply(scene);
 
-        stage.initStyle(javafx.stage.StageStyle.UNDECORATED);
+        // Обычное окно Windows с системной рамкой: свернуть, развернуть
+        // и закрыть обрабатывает сама операционная система.
         stage.setTitle("DKanter Launcher");
         stage.setMinWidth(1100);
         stage.setMinHeight(700);
         stage.setScene(scene);
         org.example.launcher.presentation.AppIcon.apply(stage);
-        WindowChrome.install(stage, scene);
         stage.setOnCloseRequest(e -> Platform.exit());
         stage.show();
 
