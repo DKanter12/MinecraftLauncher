@@ -1177,32 +1177,45 @@ public class MainView {
     private VBox buildPlaceholderView(String navKey, String titleKey,
                                       String textKey, String openKey,
                                       String folderName) {
-        Label icon = new Label("\u25C8");
-        icon.getStyleClass().add("placeholder-icon");
+        String iconName = navKey.contains("mods") ? "mods" : "packs";
+
+        // Крупная иконка раздела в мягком зелёном ореоле.
+        StackPane iconWrap = new StackPane(
+                Icons.of(iconName, 46, Color.web("#7DF0AC")));
+        iconWrap.getStyleClass().add("placeholder-icon-wrap");
+        iconWrap.setMinSize(104, 104);
+        iconWrap.setPrefSize(104, 104);
+        iconWrap.setMaxSize(104, 104);
+
+        Label soon = new Label(Lang.tr("placeholder.soon"));
+        soon.getStyleClass().add("placeholder-badge");
+        soon.setGraphic(Icons.of("clock", 13, Color.web("#7DF0AC")));
+        soon.setGraphicTextGap(7);
+
         Label title = new Label(Lang.tr(titleKey));
         title.getStyleClass().add("placeholder-title");
+
         Label text = new Label(Lang.tr(textKey));
         text.getStyleClass().add("placeholder-text");
         text.setWrapText(true);
         text.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);
-
-        Label soon = new Label(Lang.tr("placeholder.soon"));
-        soon.getStyleClass().add("placeholder-badge");
-        soon.setGraphic(Icons.of("clock", 12, Color.web("#7DF0AC")));
-        soon.setGraphicTextGap(6);
+        text.setMaxWidth(520);
 
         Button open = new Button(Lang.tr(openKey));
-        open.getStyleClass().add("accent-button");
+        open.getStyleClass().addAll("accent-button", "placeholder-open");
+        open.setGraphic(Icons.of("folder", 16, Color.web("#07130C")));
+        open.setGraphicTextGap(9);
         open.setOnAction(e -> openRootFolder(folderName));
 
-        VBox card = new VBox(14, soon, icon, title, text, open);
+        VBox card = new VBox(16, soon, iconWrap, title, text, open);
         card.setAlignment(Pos.CENTER);
         card.getStyleClass().add("placeholder-card");
-        card.setMaxWidth(560);
+        card.setMaxWidth(700);
+        card.setMinWidth(560);
 
         VBox view = new VBox(card);
         view.setAlignment(Pos.CENTER);
-        view.setPadding(new Insets(40));
+        view.setPadding(new Insets(48));
         view.getStyleClass().addAll("page-view", "placeholder-view");
         VBox.setVgrow(card, Priority.NEVER);
         return view;

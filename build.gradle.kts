@@ -29,6 +29,7 @@ javafx {
 
 dependencies {
     implementation("com.google.code.gson:gson:2.10.1")
+    implementation("net.java.dev.jna:jna:5.14.0")
     testImplementation(platform("org.junit:junit-bom:5.10.0"))
     testImplementation("org.junit.jupiter:junit-jupiter")
 }

@@ -3101,41 +3101,59 @@
 /* ------------------------------ Placeholders ------------------------------ */
 
 .placeholder-view {
-    -fx-background-color: #101214;
+    -fx-background-color: radial-gradient(center 50% 28%, radius 78%,
+        #171D22 0%, #0F1215 68%, #0C0F11 100%);
 }
 .placeholder-card {
-    -fx-background-color: #1B1E22;
-    -fx-background-radius: 18;
-    -fx-border-color: #30363B;
-    -fx-border-radius: 18;
-    -fx-padding: 32;
+    -fx-background-color: linear-gradient(to bottom,
+        #1F2429 0%, #171B1F 62%, #14171A 100%);
+    -fx-background-radius: 24;
+    -fx-border-color: rgba(53, 209, 123, 0.20);
+    -fx-border-radius: 24;
+    -fx-border-width: 1;
+    -fx-padding: 44 56 46 56;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.58), 38, 0.18, 0, 16);
 }
-.placeholder-icon {
-    -fx-text-fill: #65E99A;
-    -fx-font-size: 40px;
+.placeholder-icon-wrap {
+    -fx-background-color: radial-gradient(center 50% 34%, radius 76%,
+        rgba(53, 209, 123, 0.30) 0%,
+        rgba(53, 209, 123, 0.07) 68%,
+        rgba(53, 209, 123, 0.02) 100%);
+    -fx-background-radius: 999;
+    -fx-border-color: rgba(53, 209, 123, 0.34);
+    -fx-border-radius: 999;
+    -fx-border-width: 1.5;
+    -fx-effect: dropshadow(gaussian, rgba(53, 209, 123, 0.24), 24, 0.2, 0, 5);
 }
 .placeholder-title {
     -fx-text-fill: #F2F4F5;
-    -fx-font-size: 22px;
+    -fx-font-size: 30px;
     -fx-font-weight: 800;
 }
 .placeholder-text {
-    -fx-text-fill: #A4ABB3;
-    -fx-font-size: 12px;
+    -fx-text-fill: #A9B1B8;
+    -fx-font-size: 13.5px;
 }
 .placeholder-badge {
     -fx-text-fill: #8BF3B6;
-    -fx-font-size: 9.5px;
+    -fx-font-size: 11.5px;
     -fx-font-weight: bold;
     -fx-background-color: linear-gradient(to right,
-        rgba(53, 209, 123, 0.24), rgba(53, 209, 123, 0.08));
+        rgba(53, 209, 123, 0.30), rgba(53, 209, 123, 0.10));
     -fx-background-radius: 999;
-    -fx-border-color: rgba(53, 209, 123, 0.48);
+    -fx-border-color: rgba(53, 209, 123, 0.55);
     -fx-border-radius: 999;
     -fx-border-width: 1;
-    -fx-padding: 5 13 5 10;
-    -fx-effect: dropshadow(three-pass-box, rgba(53, 209, 123, 0.28),
-        10, 0, 0, 2);
+    -fx-padding: 7 17 7 13;
+    -fx-effect: dropshadow(three-pass-box, rgba(53, 209, 123, 0.34),
+        12, 0, 0, 3);
+}
+.placeholder-open {
+    -fx-min-height: 44;
+    -fx-padding: 11 26 11 22;
+    -fx-font-size: 14px;
+    -fx-font-weight: 700;
+    -fx-background-radius: 12;
 }
 .empty-hint {
     -fx-text-fill: #737B84;

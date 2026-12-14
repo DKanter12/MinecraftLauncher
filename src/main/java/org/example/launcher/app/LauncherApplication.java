@@ -3,6 +3,8 @@ package org.example.launcher.app;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.scene.Scene;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.stage.Stage;
 
 import java.util.logging.Level;
@@ -13,6 +15,7 @@ import org.example.launcher.core.LauncherContext;
 import org.example.launcher.domain.model.LauncherPreferences;
 import org.example.launcher.i18n.Lang;
 import org.example.launcher.infrastructure.filesystem.GameDirectory;
+import org.example.launcher.infrastructure.os.WindowsWindowTheme;
 import org.example.launcher.infrastructure.settings.FileSettingsRepository;
 import org.example.launcher.presentation.MainView;
 import org.example.launcher.presentation.ThemeManager;
@@ -81,7 +84,21 @@ public class LauncherApplication extends Application {
         stage.setScene(scene);
         org.example.launcher.presentation.AppIcon.apply(stage);
         stage.setOnCloseRequest(e -> Platform.exit());
+
+        // F11 переключает полноэкранный режим окна лаунчера.
+        stage.setFullScreenExitHint("");
+        scene.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
+            if (e.getCode() == KeyCode.F11) {
+                stage.setFullScreen(!stage.isFullScreen());
+                e.consume();
+            }
+        });
+
         stage.show();
+        // Тёмная системная рамка окна независимо от темы Windows.
+        WindowsWindowTheme.applyDarkToLauncher("DKanter Launcher");
+        Platform.runLater(() ->
+                WindowsWindowTheme.applyDarkToLauncher("DKanter Launcher"));
 
         // Отладочная вёрстка-проверка: -Dmdd.snapshot=<файл> снимет
         // интерфейс в PNG и закроет приложение (см. DebugSnapshot).
