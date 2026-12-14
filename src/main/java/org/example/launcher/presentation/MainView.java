@@ -2280,8 +2280,8 @@ public class MainView {
 
         Region statusSpacer = new Region();
         HBox.setHgrow(statusSpacer, Priority.ALWAYS);
-        HBox statusRow = new HBox(12, bulkButton, statusSpacer, perRowBox,
-                sortBox);
+        HBox statusRow = new HBox(12, statusSpacer, perRowBox, sortBox,
+                bulkButton);
         statusRow.setAlignment(Pos.CENTER_LEFT);
         statusRow.getStyleClass().add("filter-toolbar");
 
