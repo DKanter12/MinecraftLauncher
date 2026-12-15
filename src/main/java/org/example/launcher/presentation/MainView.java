@@ -614,7 +614,7 @@ public class MainView {
         avatarView.setVisible(false);
 
         avatarPlaceholder = new Label();
-        Image headImage = UiImages.resource("/images/avatars/steve.png");
+        Image headImage = defaultHead();
         if (headImage != null) {
             ImageView head = new ImageView(headImage);
             head.setFitWidth(42);
@@ -789,8 +789,7 @@ public class MainView {
 
     /** Строка аккаунта в выпадающем меню: голова, ник, тип и галочка. */
     private HBox accountMenuRow(GameProfile profile, boolean current) {
-        Image headImage = UiImages.resource(defaultHead(profile.name()));
-        ImageView head = new ImageView(headImage);
+        ImageView head = new ImageView(defaultHead());
         head.setFitWidth(30);
         head.setFitHeight(30);
         head.setPreserveRatio(true);
@@ -799,6 +798,7 @@ public class MainView {
         clip.setArcWidth(8);
         clip.setArcHeight(8);
         head.setClip(clip);
+        loadMenuHead(profile, head);
         StackPane headWrap = new StackPane(head);
         headWrap.getStyleClass().add("account-menu-head");
         headWrap.setMinSize(30, 30);
@@ -875,13 +875,25 @@ public class MainView {
         }
     }
 
-    /** Голова скина по нику: разные демо-головы для наглядности списка. */
-    private static String defaultHead(String name) {
-        String[] heads = {"/images/avatars/steve.png",
-                "/images/avatars/alex.png", "/images/avatars/notch.png"};
-        int index = name == null ? 0
-                : Math.floorMod(name.toLowerCase().hashCode(), heads.length);
-        return heads[index];
+    /** Голова по умолчанию (Стив) — у аккаунтов без скина. */
+    private static Image defaultHead() {
+        return UiImages.resource("/images/avatars/steve.png");
+    }
+
+    /**
+     * Подменяет голову в строке меню на настоящую из скина профиля,
+     * как только она загрузится (из кэша или сети). Для офлайн-аккаунтов
+     * без скина остаётся стандартная голова.
+     */
+    private void loadMenuHead(GameProfile profile, ImageView head) {
+        if (profile.skinUrl().isEmpty()) return;
+        skinService.loadAvatarAsync(profile, 64)
+                .thenAccept(optImg -> Platform.runLater(() -> optImg.ifPresent(img -> {
+                    head.setImage(img);
+                    // Скин — пиксель-арт 8×8: без сглаживания лицо остаётся
+                    // чётким, как в Minecraft, и не «мылится» при уменьшении.
+                    head.setSmooth(false);
+                })));
     }
 
     /** Пункт боковой навигации (активное состояние — в {@code showView}). */
@@ -5997,7 +6009,7 @@ public class MainView {
             return;
         }
         // Значок офлайн-аккаунта (🏠): игра без сервера и авторизации
-        setPlaceholderHead(profile.name());
+        setPlaceholderHead();
         boolean offline = !profile.isElyBy();
         offlineAccountBadge.setVisible(offline);
         offlineAccountBadge.setManaged(offline);
@@ -6023,10 +6035,10 @@ public class MainView {
                 }));
     }
 
-    /** Ставит голову Minecraft-скина в заглушку аватара. */
-    private void setPlaceholderHead(String name) {
+    /** Ставит стандартную голову (Стив) в заглушку аватара. */
+    private void setPlaceholderHead() {
         if (avatarPlaceholder == null) return;
-        Image image = UiImages.resource(defaultHead(name));
+        Image image = defaultHead();
         if (image == null) return;
         ImageView head = new ImageView(image);
         head.setFitWidth(42);
