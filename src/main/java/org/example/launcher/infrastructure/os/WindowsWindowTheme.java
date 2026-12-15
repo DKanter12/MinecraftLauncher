@@ -313,9 +313,10 @@ public final class WindowsWindowTheme {
         try {
             dwmApi = Native.load("dwmapi", DwmApi.class);
             user32 = Native.load("user32", User32.class);
-        } catch (Throwable ignored) {
+        } catch (Throwable e) {
             dwmApi = null;
             user32 = null;
+            LOG.warning("Dark window frame is unavailable: " + e);
         }
         return dwmApi != null;
     }
