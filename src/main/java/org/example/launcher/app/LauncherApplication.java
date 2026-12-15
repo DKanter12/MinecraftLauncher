@@ -95,6 +95,13 @@ public class LauncherApplication extends Application {
         });
 
         stage.show();
+        // Изменения на диске (удалённая папка сборки) подхватываются,
+        // как только окно снова получает фокус.
+        stage.focusedProperty().addListener((obs, wasFocused, focused) -> {
+            if (focused) {
+                view.onWindowFocused();
+            }
+        });
         // Тёмная системная рамка окна независимо от темы Windows.
         WindowsWindowTheme.applyDarkToLauncher("DKanter Launcher");
         Platform.runLater(() ->

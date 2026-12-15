@@ -112,6 +112,10 @@ public final class Icons {
                     "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 "
                     + "M9 7a4 4 0 1 0 0 8 4 4 0 0 0 0-8 "
                     + "M22 21v-2a4 4 0 0 0-3-3.87 M16 3.13a4 4 0 0 1 0 7.75"),
+            Map.entry("user-off",
+                    "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8 "
+                    + "M4 21v-1a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v1 "
+                    + "M3 3l18 18"),
             Map.entry("plus", "M5 12h14 M12 5v14"),
             Map.entry("minus", "M5 12h14"),
             Map.entry("square", "M3 3h18v18H3z"),

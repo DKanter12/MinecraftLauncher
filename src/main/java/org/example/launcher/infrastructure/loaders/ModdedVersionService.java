@@ -108,6 +108,14 @@ public class ModdedVersionService {
                     "Version JSON has no inheritsFrom — cannot resolve vanilla base");
         }
 
+        // Офлайн-первый порядок: локальный JSON ванильной версии уже содержит всё
+        // нужное для запуска и не меняется после релиза, поэтому при его
+        // наличии сеть не используется вовсе.
+        Optional<VersionMetadata> local = readLocalMetadata(vanillaId, gameDir);
+        if (local.isPresent()) {
+            return local.get();
+        }
+
         try {
             MinecraftVersion vanillaVersion = versionService.fetchVersions()
                     .stream()
@@ -117,20 +125,30 @@ public class ModdedVersionService {
                             + " not found in the Mojang manifest"));
             return metadataService.fetchMetadata(vanillaVersion);
         } catch (IOException network) {
-            // Офлайн-запасной вариант: использовать кэшированный ванильный JSON, если есть
-            Path local = gameDir.versionMetadata(vanillaId);
-            if (Files.isRegularFile(local)) {
-                try {
-                    String json = Files.readString(local, StandardCharsets.UTF_8);
-                    return metadataService.parseMetadata(json, vanillaId);
-                } catch (Exception parseEx) {
-                    String pMsg = parseEx.getMessage() != null ? parseEx.getMessage() : parseEx.toString();
-                    String nMsg = network.getMessage() != null ? network.getMessage() : network.toString();
-                    throw new IOException("Offline fallback failed for " + vanillaId + ": " + pMsg + " (network: " + nMsg + ")", network);
-                }
-            }
-            throw network;
+            throw new IOException("Vanilla metadata for " + vanillaId
+                    + " is not cached at " + gameDir.versionMetadata(vanillaId)
+                    + " and could not be fetched: " + messageOf(network), network);
         }
+    }
+
+    /** Читает локальный JSON версии, если он есть и разбирается. */
+    private Optional<VersionMetadata> readLocalMetadata(String versionId,
+                                                        GameDirectory gameDir) {
+        Path local = gameDir.versionMetadata(versionId);
+        if (!Files.isRegularFile(local)) {
+            return Optional.empty();
+        }
+        try {
+            String json = Files.readString(local, StandardCharsets.UTF_8);
+            return Optional.of(metadataService.parseMetadata(json, versionId));
+        } catch (Exception e) {
+            // Повреждённый файл — пусть решает сеть или явная ошибка ниже
+            return Optional.empty();
+        }
+    }
+
+    private static String messageOf(Throwable error) {
+        return error.getMessage() != null ? error.getMessage() : error.toString();
     }
 
     /**

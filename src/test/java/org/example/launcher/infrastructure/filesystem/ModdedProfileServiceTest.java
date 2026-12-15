@@ -146,6 +146,8 @@ class ModdedProfileServiceTest {
     @DisplayName("legacy modded_profiles.json is read as a fallback")
     void legacyFileFallback(@TempDir Path tempDir) throws IOException {
         GameDirectory gameDir = new GameDirectory(tempDir);
+        // Сборка существует только если существует её папка
+        Files.createDirectories(gameDir.moddedProfileDir("old-pack"));
         Files.writeString(gameDir.legacyModdedProfilesFile(), """
                 { "profiles": [ {
                     "id": "old-pack",
@@ -186,6 +188,36 @@ class ModdedProfileServiceTest {
         assertTrue(svc.loadProfiles().isEmpty());
         // User data (mods/saves) survives
         assertTrue(Files.isDirectory(dir.resolve("mods")));
+    }
+
+    @Test
+    @DisplayName("instance folder deleted on disk disappears from the list")
+    void deletedFolderIsHidden(@TempDir Path tempDir) throws IOException {
+        GameDirectory gameDir = new GameDirectory(tempDir);
+        FileSystemBuildRepository svc = service(gameDir);
+        ModdedProfile profile = createFabricProfile(gameDir);
+        Path dir = gameDir.moddedProfileDir(profile.id());
+        assertEquals(1, svc.loadProfiles().size());
+
+        deleteRecursively(dir);
+
+        assertTrue(svc.loadProfiles().isEmpty(),
+                "удалённая папка сборки не должна показываться");
+        // Запись реестра не стирается: вернувшаяся папка снова видна
+        Files.createDirectories(dir);
+        assertEquals(profile.id(), svc.loadProfiles().get(0).id());
+    }
+
+    private static void deleteRecursively(Path dir) throws IOException {
+        if (!Files.exists(dir)) {
+            return;
+        }
+        try (var walk = Files.walk(dir)) {
+            for (Path path : walk.sorted(java.util.Comparator.reverseOrder())
+                    .toList()) {
+                Files.deleteIfExists(path);
+            }
+        }
     }
 
     @Test

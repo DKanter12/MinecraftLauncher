@@ -114,31 +114,27 @@ public class ModdedProfileVerificationService {
     }
 
     /**
-     * Проверка ванильного инстанса: метаданные из манифеста Mojang,
-     * целостность зависимостей, команда запуска и игровой каталог.
-     * Офлайн-запасной вариант: если манифест/метаданные получить нельзя,
-     * но JSON версии уже закэширован локально (предыдущая установка),
-     * используется этот кэшированный файл, чтобы уже скачанные версии
-     * запускались офлайн.
+     * Проверка ванильного инстанса: целостность зависимостей, команда запуска
+     * и игровой каталог.
+     * <p>
+     * Порядок офлайн-первый: если локальный JSON версии уже есть (предыдущая
+     * установка), он и используется — версия после релиза не меняется, поэтому
+     * сеть для запуска не нужна. Только когда локального файла нет, версия
+     * ищется в манифесте Mojang; тогда же выдаётся понятная диагностика.
      */
     private VerificationReport verifyVanilla(ModdedProfile profile,
                                              GameDirectory storage) {
         List<String> errors = new ArrayList<>();
         List<String> warnings = new ArrayList<>();
 
-        MinecraftVersion vanillaVersion = findManifestVersion(
-                profile.minecraftVersion());
-        // Офлайн-запасной вариант: манифест недоступен, но локальный JSON версии существует
-        boolean offlineVanilla = false;
-        if (vanillaVersion == null) {
-            Path localJson = storage.versionMetadata(profile.minecraftVersion());
-            if (Files.isRegularFile(localJson)) {
-                vanillaVersion = MinecraftVersion.of(profile.minecraftVersion(),
-                        org.example.launcher.domain.model.VersionType.RELEASE,
-                        null, null);
-                offlineVanilla = true;
-                warnings.add("Offline mode: using cached version metadata for " + profile.minecraftVersion());
-            } else {
+        VersionMetadata metadata = tryLoadLocalMetadata(
+                profile.minecraftVersion(), storage)
+                .filter(ModdedProfileVerificationService::isLaunchReady)
+                .orElse(null);
+        if (metadata == null) {
+            MinecraftVersion vanillaVersion = findManifestVersion(
+                    profile.minecraftVersion());
+            if (vanillaVersion == null) {
                 errors.add("Minecraft version " + profile.minecraftVersion()
                         + " was not found in the Mojang manifest");
                 errors.add("Cause: the version may be very old, a local build, "
@@ -146,28 +142,26 @@ public class ModdedProfileVerificationService {
                 return new VerificationReport(false, errors, warnings,
                         Optional.empty());
             }
-        }
-
-        VersionMetadata metadata;
-        try {
-            metadata = metadataService.fetchMetadata(vanillaVersion);
-        } catch (IOException e) {
-            String netMsg = e.getMessage() != null ? e.getMessage() : e.toString();
-            // Офлайн: попробовать локальный кэшированный JSON версии напрямую
-            Optional<VersionMetadata> local = tryLoadLocalMetadata(profile.minecraftVersion(), storage);
-            if (local.isPresent()) {
-                metadata = local.get();
-                warnings.add("Offline mode: using cached metadata (network: " + netMsg + ")");
-            } else {
-                errors.add("Failed to fetch version metadata: " + netMsg);
-                errors.add("Cause: MC " + profile.minecraftVersion()
-                        + " metadata could not be downloaded. Expected cache: "
-                        + storage.versionMetadata(profile.minecraftVersion()));
-                if (offlineVanilla) {
-                    errors.add("Cached file also unavailable or corrupt");
+            try {
+                metadata = metadataService.fetchMetadata(vanillaVersion);
+            } catch (IOException e) {
+                // Сеть недоступна: использовать локальный кэш, если он есть.
+                Optional<VersionMetadata> local = tryLoadLocalMetadata(
+                        profile.minecraftVersion(), storage);
+                if (local.isEmpty()) {
+                    String netMsg = e.getMessage() != null
+                            ? e.getMessage() : e.toString();
+                    errors.add("Failed to fetch version metadata: " + netMsg);
+                    errors.add("Cause: MC " + profile.minecraftVersion()
+                            + " metadata could not be downloaded. Expected cache: "
+                            + storage.versionMetadata(
+                                    profile.minecraftVersion()));
+                    return new VerificationReport(false, errors, warnings,
+                            Optional.empty());
                 }
-                return new VerificationReport(false, errors, warnings,
-                        Optional.empty());
+                metadata = local.get();
+                warnings.add("Offline mode: using cached metadata for "
+                        + profile.minecraftVersion());
             }
         }
 
@@ -353,14 +347,7 @@ public class ModdedProfileVerificationService {
                                                             GameDirectory storage,
                                                             InstallationProgress progress)
             throws IOException {
-        MinecraftVersion vanillaVersion = findManifestVersion(
-                profile.minecraftVersion());
-        if (vanillaVersion == null) {
-            throw new IOException("Cannot repair instance: vanilla MC "
-                    + profile.minecraftVersion()
-                    + " was not found in the Mojang manifest");
-        }
-        VersionMetadata vanillaMetadata = metadataService.fetchMetadata(vanillaVersion);
+        VersionMetadata vanillaMetadata = resolveVanillaMetadata(profile, storage);
 
         if (profile.isVanilla()) {
             // Переустановить ванильную игру — skip-if-valid, поэтому целые
@@ -414,6 +401,48 @@ public class ModdedProfileVerificationService {
         // трогаются
         return entry.installer().install(vanillaMetadata,
                 resolveLoaderVersion(entry, profile), storage, progress);
+    }
+
+    /**
+     * Годится ли JSON версии для построения запуска: есть главный класс
+     * и игровые аргументы (современные или legacy).
+     */
+    private static boolean isLaunchReady(VersionMetadata metadata) {
+        return metadata.mainClass().isPresent()
+                && (!metadata.gameArguments().isEmpty()
+                        || metadata.legacyMinecraftArguments().isPresent());
+    }
+
+    /**
+     * Метаданные ванильной версии для починки: локальный JSON версии, если он
+     * есть (починка возможна без интернета), иначе — манифест Mojang.
+     *
+     * @throws IOException если локального JSON нет и версия/метаданные
+     *                     недоступны
+     */
+    private VersionMetadata resolveVanillaMetadata(ModdedProfile profile,
+                                                   GameDirectory storage)
+            throws IOException {
+        Optional<VersionMetadata> local = tryLoadLocalMetadata(
+                profile.minecraftVersion(), storage)
+                .filter(ModdedProfileVerificationService::isLaunchReady);
+        if (local.isPresent()) {
+            return local.get();
+        }
+        MinecraftVersion vanillaVersion = findManifestVersion(
+                profile.minecraftVersion());
+        if (vanillaVersion == null) {
+            Optional<VersionMetadata> anyLocal = tryLoadLocalMetadata(
+                    profile.minecraftVersion(), storage);
+            if (anyLocal.isPresent()) {
+                return anyLocal.get();
+            }
+            throw new IOException("Cannot repair instance: vanilla MC "
+                    + profile.minecraftVersion() + " metadata is not cached at "
+                    + storage.versionMetadata(profile.minecraftVersion())
+                    + " and was not found in the Mojang manifest");
+        }
+        return metadataService.fetchMetadata(vanillaVersion);
     }
 
     /**

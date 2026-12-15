@@ -367,7 +367,6 @@ public class MainView {
     private Button addAccountButton;
     private ImageView avatarView;
     private Label avatarPlaceholder;
-    private Label offlineAccountBadge;
     private StackPane avatarRing;
     private GameProfile selectedProfile;
     private boolean suppressSelectionListener = false;
@@ -614,34 +613,10 @@ public class MainView {
         avatarView.setVisible(false);
 
         avatarPlaceholder = new Label();
-        Image headImage = defaultHead();
-        if (headImage != null) {
-            ImageView head = new ImageView(headImage);
-            head.setFitWidth(42);
-            head.setFitHeight(42);
-            head.setPreserveRatio(true);
-            head.setSmooth(true);
-            Rectangle headClip = new Rectangle(42, 42);
-            headClip.setArcWidth(10);
-            headClip.setArcHeight(10);
-            head.setClip(headClip);
-            avatarPlaceholder.setGraphic(head);
-        } else {
-            avatarPlaceholder.setGraphic(
-                    Icons.of("users", 20, Color.web("#737B84")));
-        }
         avatarPlaceholder.getStyleClass().add("avatar-placeholder");
-        offlineAccountBadge = new Label();
-        offlineAccountBadge.getStyleClass().add("avatar-offline-badge");
-        offlineAccountBadge.setTooltip(new Tooltip(
-                Lang.tr("account.offline.tip")));
-        StackPane.setAlignment(offlineAccountBadge, Pos.BOTTOM_RIGHT);
-        StackPane.setMargin(offlineAccountBadge, new Insets(0, -4, -4, 0));
-        avatarRing = new StackPane(avatarPlaceholder, avatarView,
-                offlineAccountBadge);
+        setPlaceholderAvatar(false);
+        avatarRing = new StackPane(avatarPlaceholder, avatarView);
         avatarRing.getStyleClass().add("avatar-ring");
-        offlineAccountBadge.setVisible(false);
-        offlineAccountBadge.setManaged(false);
 
         sidebarAccountName = new Label(Lang.tr("account.none"));
         sidebarAccountName.getStyleClass().add("sidebar-account-name");
@@ -789,21 +764,28 @@ public class MainView {
 
     /** Строка аккаунта в выпадающем меню: голова, ник, тип и галочка. */
     private HBox accountMenuRow(GameProfile profile, boolean current) {
-        ImageView head = new ImageView(defaultHead());
-        head.setFitWidth(30);
-        head.setFitHeight(30);
-        head.setPreserveRatio(true);
-        head.setSmooth(true);
-        Rectangle clip = new Rectangle(30, 30);
-        clip.setArcWidth(8);
-        clip.setArcHeight(8);
-        head.setClip(clip);
-        loadMenuHead(profile, head);
-        StackPane headWrap = new StackPane(head);
+        StackPane headWrap = new StackPane();
         headWrap.getStyleClass().add("account-menu-head");
         headWrap.setMinSize(30, 30);
         headWrap.setPrefSize(30, 30);
         headWrap.setMaxSize(30, 30);
+        if (profile.isElyBy()) {
+            ImageView head = new ImageView(defaultHead());
+            head.setFitWidth(30);
+            head.setFitHeight(30);
+            head.setPreserveRatio(true);
+            head.setSmooth(true);
+            Rectangle clip = new Rectangle(30, 30);
+            clip.setArcWidth(8);
+            clip.setArcHeight(8);
+            head.setClip(clip);
+            loadMenuHead(profile, head);
+            headWrap.getChildren().add(head);
+        } else {
+            // У офлайн-аккаунта скина нет: вместо чужой головы — значок офлайна.
+            headWrap.getStyleClass().add("account-menu-head-offline");
+            headWrap.getChildren().add(offlineGlyph(16));
+        }
 
         Label name = new Label(profile.name());
         name.getStyleClass().add("account-menu-name");
@@ -878,6 +860,11 @@ public class MainView {
     /** Голова по умолчанию (Стив) — у аккаунтов без скина. */
     private static Image defaultHead() {
         return UiImages.resource("/images/avatars/steve.png");
+    }
+
+    /** Значок офлайн-аккаунта: игрок без входа на сервер и без скина. */
+    private static javafx.scene.Node offlineGlyph(double size) {
+        return Icons.of("user-off", size, Color.web("#98A1AA"));
     }
 
     /**
@@ -1483,11 +1470,24 @@ public class MainView {
         GameProfile profile = selectedProfile;
         sidebarAccountName.setText(profile == null
                 ? Lang.tr("account.none") : profile.name());
-        sidebarAccountStatus.setText(profile == null
-                ? Lang.tr("sidebar.account.hint") : Lang.tr("account.online"));
+        // У офлайн-аккаунта нет серверной авторизации — статус не «онлайн».
+        String status;
+        if (profile == null) {
+            status = Lang.tr("sidebar.account.hint");
+        } else if (profile.isElyBy()) {
+            status = Lang.tr("account.online");
+        } else {
+            status = Lang.tr("account.offline");
+        }
+        sidebarAccountStatus.setText(status);
         if (sidebarOnlineDot != null) {
             sidebarOnlineDot.setVisible(profile != null);
             sidebarOnlineDot.setManaged(profile != null);
+            boolean offline = profile != null && !profile.isElyBy();
+            sidebarOnlineDot.getStyleClass().remove("sidebar-online-dot-offline");
+            if (offline) {
+                sidebarOnlineDot.getStyleClass().add("sidebar-online-dot-offline");
+            }
         }
     }
 
@@ -2457,6 +2457,11 @@ public class MainView {
      * статичные виды (Импорт/Создать) просто показываются.
      */
     private void showView(View view) {
+        // Сборки читаются с диска при каждом открытии: удалённая вручную
+        // папка сборки сразу пропадает из интерфейса.
+        if (view == View.HOME || view == View.INSTANCES) {
+            refreshModdedProfiles(null);
+        }
         currentView = view;
         setViewVisible(homeView, view == View.HOME);
         setViewVisible(instancesView, view == View.INSTANCES);
@@ -6004,15 +6009,11 @@ public class MainView {
         if (profile == null) {
             avatarView.setVisible(false);
             avatarPlaceholder.setVisible(false);
-            offlineAccountBadge.setVisible(false);
-            offlineAccountBadge.setManaged(false);
             return;
         }
-        // Значок офлайн-аккаунта (🏠): игра без сервера и авторизации
-        setPlaceholderHead();
         boolean offline = !profile.isElyBy();
-        offlineAccountBadge.setVisible(offline);
-        offlineAccountBadge.setManaged(offline);
+        // У офлайн-аккаунта скина нет — в аватаре живёт значок офлайна.
+        setPlaceholderAvatar(offline);
         if (profile.skinUrl().isEmpty()) {
             avatarView.setVisible(false);
             avatarPlaceholder.setVisible(true);
@@ -6035,11 +6036,22 @@ public class MainView {
                 }));
     }
 
-    /** Ставит стандартную голову (Стив) в заглушку аватара. */
-    private void setPlaceholderHead() {
+    /**
+     * Заглушка аватара sidebar: значок офлайн-аккаунта либо стандартная
+     * голова Стива (её подменит настоящий скин, когда загрузится).
+     */
+    private void setPlaceholderAvatar(boolean offline) {
         if (avatarPlaceholder == null) return;
+        if (offline) {
+            avatarPlaceholder.setGraphic(offlineGlyph(22));
+            return;
+        }
         Image image = defaultHead();
-        if (image == null) return;
+        if (image == null) {
+            avatarPlaceholder.setGraphic(
+                    Icons.of("users", 20, Color.web("#737B84")));
+            return;
+        }
         ImageView head = new ImageView(image);
         head.setFitWidth(42);
         head.setFitHeight(42);
@@ -6362,6 +6374,17 @@ public class MainView {
             if (loaded && homeBuildsGrid != null) {
                 refreshHomeView();
             }
+        }
+    }
+
+    /**
+     * Окно лаунчера снова активно: перечитывает сборки с диска, чтобы
+     * сборка, чью папку удалили в проводнике, исчезла из интерфейса
+     * без перезапуска.
+     */
+    public void onWindowFocused() {
+        if (currentView == View.HOME || currentView == View.INSTANCES) {
+            refreshModdedProfiles(null);
         }
     }
 
