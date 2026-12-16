@@ -64,6 +64,15 @@ class YandexDiskBuildApiTest {
                 """.getBytes(StandardCharsets.UTF_8));
         files.put("/Builds/Old/mods/old.jar", "old-bytes".getBytes(StandardCharsets.UTF_8));
         files.put("/Builds/Empty/readme.txt", "hi".getBytes(StandardCharsets.UTF_8));
+        // Папка и id внутри build.json намеренно не совпадают — как в
+        // реальном публичном каталоге.
+        files.put("/Builds/Renamed/mods/r.jar", "renamed-bytes".getBytes(StandardCharsets.UTF_8));
+        files.put("/Builds/Renamed/build.json", """
+                {"summary": {"id": "stale-id", "version": "1.0.2",
+                 "displayName": "Renamed Pack", "description": "renamed",
+                 "loaderType": "FORGE", "minecraftVersion": "1.20.1",
+                 "loaderVersion": "47.3.0"}}
+                """.getBytes(StandardCharsets.UTF_8));
 
         stub = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         stub.createContext("/", this::handle);
@@ -101,7 +110,7 @@ class YandexDiskBuildApiTest {
     void catalogDetectsBuildFolders() throws IOException {
         List<BuildSummary> builds = api.listBuilds(session);
 
-        assertEquals(List.of("Old", "Survival"),
+        assertEquals(List.of("Old", "Renamed", "Survival"),
                 builds.stream().map(BuildSummary::id).sorted().toList());
         BuildSummary survival = builds.stream()
                 .filter(b -> b.id().equals("Survival")).findFirst().orElseThrow();
@@ -126,6 +135,24 @@ class YandexDiskBuildApiTest {
                         .toList());
         assertTrue(descriptor.files().stream().allMatch(
                 f -> f.md5() != null || f.sha256() != null));
+    }
+
+    @Test
+    void buildIdIsFolderNameEvenWhenManifestIdDiffers() throws IOException {
+        List<BuildSummary> builds = api.listBuilds(session);
+        BuildSummary renamed = builds.stream()
+                .filter(b -> b.displayName().equals("Renamed Pack"))
+                .findFirst().orElseThrow();
+
+        // build.json id устарел: id обязан быть именем папки, иначе
+        // fetchBuild/downloadFile уйдут в несуществующий путь (404).
+        assertEquals("Renamed", renamed.id());
+        assertEquals("1.0.2", renamed.version());
+
+        BuildDescriptor descriptor = api.fetchBuild(session, renamed.id());
+        assertEquals("1.0.2", descriptor.version());
+        assertTrue(descriptor.files().stream().anyMatch(
+                f -> f.relativePath().endsWith("r.jar")));
     }
 
     @Test
@@ -174,7 +201,7 @@ class YandexDiskBuildApiTest {
 
         List<BuildSummary> builds = pub.listBuilds(pubSession);
 
-        assertEquals(List.of("Old", "Survival"),
+        assertEquals(List.of("Old", "Renamed", "Survival"),
                 builds.stream().map(BuildSummary::id).sorted().toList());
         BuildDescriptor descriptor = pub.fetchBuild(pubSession, "Survival");
         assertEquals("2.0.0", descriptor.version());
@@ -262,13 +289,15 @@ class YandexDiskBuildApiTest {
 
     private String listing(String diskPath) {
         Map<String, List<String>> dirs = new LinkedHashMap<>();
-        dirs.put("/Builds", List.of("Survival", "Old", "Empty", "note.txt"));
+        dirs.put("/Builds", List.of("Survival", "Old", "Empty", "Renamed", "note.txt"));
         dirs.put("/Builds/Survival", List.of("mods", "config", "build.json"));
         dirs.put("/Builds/Survival/mods", List.of("a.jar"));
         dirs.put("/Builds/Survival/config", List.of("x.toml"));
         dirs.put("/Builds/Old", List.of("mods"));
         dirs.put("/Builds/Old/mods", List.of("old.jar"));
         dirs.put("/Builds/Empty", List.of("readme.txt"));
+        dirs.put("/Builds/Renamed", List.of("mods", "build.json"));
+        dirs.put("/Builds/Renamed/mods", List.of("r.jar"));
         List<String> children = dirs.get(diskPath);
         if (children == null) {
             return null;

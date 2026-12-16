@@ -293,8 +293,17 @@ public class YandexDiskBuildApi implements LauncherServerApi {
                         && root.get("summary").isJsonObject()
                         ? root.getAsJsonObject("summary") : root;
                 if (summary != null) {
-                    return parseManifestSummary(summary, folderName,
-                            fallbackVersion, iconUrl(session, iconPath));
+                    BuildSummary parsed = parseManifestSummary(summary,
+                            folderName, fallbackVersion,
+                            iconUrl(session, iconPath));
+                    // Папка — физический ключ сборки: все пути к файлам
+                    // строятся от её имени. Если build.json задаёт другой id,
+                    // fetchBuild/download искали бы несуществующую папку
+                    // (HTTP 404) — поэтому id всегда равен имени папки.
+                    return new BuildSummary(folderName, parsed.version(),
+                            parsed.displayName(), parsed.description(),
+                            parsed.loaderType(), parsed.minecraftVersion(),
+                            parsed.loaderVersion(), parsed.iconUrl());
                 }
             } catch (RuntimeException e) {
                 // откат к синтезированному описанию, но причину

@@ -139,7 +139,6 @@ import org.example.launcher.presentation.ui.BuildCardView;
 import org.example.launcher.presentation.ui.FeaturedBuildCard;
 import org.example.launcher.presentation.ui.Icons;
 import org.example.launcher.presentation.ui.NewsWidget;
-import org.example.launcher.presentation.ui.QuickActionsWidget;
 import org.example.launcher.presentation.ui.UiImages;
 import org.example.launcher.domain.model.VersionType;
 
@@ -196,6 +195,7 @@ public class MainView {
     private BorderPane root;
     private StackPane sceneRoot;
     private StackPane accountMenuOverlay;
+    private StackPane dropOverlay;
     private Label statusLabel;
     private boolean versionsLoadFailed = false;
 
@@ -500,6 +500,20 @@ public class MainView {
         accountMenuOverlay.setMouseTransparent(true);
         accountMenuOverlay.setOnMouseClicked(e -> hideAccountMenu());
         sceneRoot.getChildren().add(accountMenuOverlay);
+
+        // Глобальный drag & drop: файл или папку сборки можно бросить в любое
+        // место окна. Показываем подсказку поверх интерфейса и переходим на
+        // страницу «Импорт», чтобы прогресс и диалоги были сразу видны.
+        Label dropHint = new Label(Lang.tr("import.drop.hint"));
+        dropHint.getStyleClass().add("scene-drop-hint");
+        dropOverlay = new StackPane(dropHint);
+        dropOverlay.getStyleClass().add("scene-drop-overlay");
+        dropOverlay.setVisible(false);
+        dropOverlay.setMouseTransparent(true);
+        sceneRoot.getChildren().add(dropOverlay);
+        sceneRoot.addEventFilter(DragEvent.DRAG_OVER, this::onSceneDragOver);
+        sceneRoot.addEventFilter(DragEvent.DRAG_EXITED, this::onSceneDragExited);
+        sceneRoot.addEventFilter(DragEvent.DRAG_DROPPED, this::onSceneDragDropped);
 
         showView(initialView());
         if ("account".equals(System.getProperty("mdd.debugAccountMenu"))) {
@@ -1108,19 +1122,12 @@ public class MainView {
                 () -> showView(View.INSTANCES));
         HBox.setHgrow(news, Priority.ALWAYS);
 
-        QuickActionsWidget quick = new QuickActionsWidget(
-                this::openRootFolder,
-                () -> showView(View.IMPORT),
-                () -> showView(View.SETTINGS));
-        quick.setMinWidth(440);
-        quick.setPrefWidth(470);
-        quick.setMaxWidth(500);
+        // Новости занимают всю ширину. Отдельный блок «Быстрые действия»
+        // дублировал пункты бокового меню и ничего не добавлял.
+        VBox newsSection = new VBox(news);
+        newsSection.getStyleClass().add("home-section");
 
-        HBox bottomRow = new HBox(18, news, quick);
-        bottomRow.setAlignment(Pos.TOP_LEFT);
-        bottomRow.getStyleClass().add("home-bottom-row");
-
-        VBox content = new VBox(16, hero, buildsSection, bottomRow);
+        VBox content = new VBox(16, hero, buildsSection, newsSection);
         content.setPadding(new Insets(14, 28, 18, 28));
         content.getStyleClass().add("home-content");
 
@@ -1573,9 +1580,10 @@ public class MainView {
         importDropzone.setMaxWidth(Double.MAX_VALUE);
         importDropzone.setMinHeight(230);
 
-        // Drag & drop: файлы из проводника можно тянуть прямо в лаунчер
+        // Drag & drop: файлы из проводника можно тянуть прямо в лаунчер.
+        // Сброс обрабатывает общий фильтр на sceneRoot (работает в любом
+        // месте окна), здесь только подсветка самой drop-зоны.
         importDropzone.setOnDragOver(this::onImportDragOver);
-        importDropzone.setOnDragDropped(this::onImportDragDropped);
         importDropzone.setOnDragExited(e -> importDropzone
                 .getStyleClass().remove("dropzone-active"));
 
@@ -1661,24 +1669,59 @@ public class MainView {
         event.consume();
     }
 
-    private void onImportDragDropped(DragEvent event) {
+    /** Подходит ли перетаскиваемый объект под импорт сборки. */
+    private static boolean isBuildDrop(java.io.File file) {
+        if (file.isDirectory()) {
+            return true;
+        }
+        String name = file.getName().toLowerCase(java.util.Locale.ROOT);
+        return name.endsWith(".mrpack") || name.endsWith(".zip");
+    }
+
+    private void onSceneDragOver(DragEvent event) {
         Dragboard board = event.getDragboard();
-        importDropzone.getStyleClass().remove("dropzone-active");
+        boolean accepts = board.hasFiles()
+                && board.getFiles().stream().anyMatch(MainView::isBuildDrop);
+        if (accepts) {
+            dropOverlay.setVisible(true);
+            event.acceptTransferModes(TransferMode.COPY);
+        } else {
+            dropOverlay.setVisible(false);
+        }
+    }
+
+    private void onSceneDragExited(DragEvent event) {
+        if (dropOverlay != null) {
+            dropOverlay.setVisible(false);
+        }
+        if (importDropzone != null) {
+            importDropzone.getStyleClass().remove("dropzone-active");
+        }
+    }
+
+    private void onSceneDragDropped(DragEvent event) {
+        Dragboard board = event.getDragboard();
+        dropOverlay.setVisible(false);
+        if (importDropzone != null) {
+            importDropzone.getStyleClass().remove("dropzone-active");
+        }
         boolean handled = false;
         if (board.hasFiles()) {
             for (java.io.File file : board.getFiles()) {
+                if (!isBuildDrop(file)) {
+                    continue;
+                }
                 Path path = file.toPath();
+                // Импорт живёт на своей странице: переключаемся, чтобы
+                // пользователь сразу увидел диалог и прогресс.
+                showView(View.IMPORT);
                 if (file.isDirectory()) {
                     importFolderAsBuild(path);
-                    handled = true;
-                    break;
-                }
-                String name = file.getName().toLowerCase(java.util.Locale.ROOT);
-                if (name.endsWith(".mrpack") || name.endsWith(".zip")) {
+                } else {
                     routeImportFile(path);
-                    handled = true;
-                    break;
                 }
+                handled = true;
+                break;
             }
             if (!handled) {
                 importStatusLabel.setText(Lang.tr("import.wrong.type"));
@@ -2215,6 +2258,15 @@ public class MainView {
         catalogButton.setMinWidth(Region.USE_PREF_SIZE);
         catalogButton.setOnAction(e -> showView(View.SERVER));
 
+        // Импорт — рядом с остальными действиями над библиотекой сборок:
+        // это такая же операция над сборками, как «Создать».
+        Button importBuildButton = iconButton("download",
+                Lang.tr("instances.import"), "ghost-button");
+        importBuildButton.setTooltip(new Tooltip(
+                Lang.tr("instances.import.tip")));
+        importBuildButton.setMinWidth(Region.USE_PREF_SIZE);
+        importBuildButton.setOnAction(e -> showView(View.IMPORT));
+
         Button bulkButton = iconButton("dots",
                 Lang.tr("instances.bulk"), "ghost-button");
         bulkButton.setTooltip(new Tooltip(Lang.tr("instances.bulk.tip")));
@@ -2227,7 +2279,7 @@ public class MainView {
         // и главное действие «Создать». Массовый выбор вынесен во
         // вторую строку, чтобы его нельзя было нажать случайно.
         HBox topRow = new HBox(12, titleRow, topSpacer, searchWrap,
-                catalogButton, createBuildButton);
+                catalogButton, importBuildButton, createBuildButton);
         topRow.setAlignment(Pos.CENTER_LEFT);
         topRow.getStyleClass().add("page-toolbar");
 
@@ -4168,6 +4220,10 @@ public class MainView {
             }
         });
         buildsModeCombo.setMaxWidth(Double.MAX_VALUE);
+        // Источник из настроек сразу при создании: иначе до первого
+        // открытия настроек выбор пуст и подписи каталога показывают
+        // «локальный режим», хотя работает Яндекс.Диск.
+        buildsModeCombo.getSelectionModel().select(savedBuildsSource());
         buildsStatusLabel = new Label();
         buildsStatusLabel.getStyleClass().add("settings-value");
         buildsStatusLabel.setWrapText(true);
@@ -4220,6 +4276,28 @@ public class MainView {
         view.getStyleClass().add("cards-scroll");
         VBox.setVgrow(view, Priority.ALWAYS);
         return view;
+    }
+
+    /**
+     * Источник сборок из сохранённых настроек. Неизвестное или пустое
+     * значение трактуется как значение по умолчанию — Яндекс.Диск,
+     * потому что именно он настроен в {@link DistributionSources}.
+     */
+    private DistributionSources.BuildsSource savedBuildsSource() {
+        try {
+            String mode = preferences.loadPreferences().buildsSourceMode();
+            if (mode != null && !mode.isBlank()) {
+                try {
+                    return DistributionSources.BuildsSource.valueOf(mode);
+                } catch (IllegalArgumentException e) {
+                    LOG.warning(() -> "Unknown builds source mode '" + mode
+                            + "', falling back to YANDEX");
+                }
+            }
+        } catch (java.io.IOException | RuntimeException e) {
+            LOG.log(Level.WARNING, "Failed to load builds source mode", e);
+        }
+        return DistributionSources.BuildsSource.YANDEX;
     }
 
     private void refreshSettingsView() {
@@ -5579,8 +5657,12 @@ public class MainView {
             progressDialog.onComplete(new InstallationResult(
                     0, 0, 0, 0, 0, List.of()));
             if (outcome.failed() > 0) {
-                statusLabel.setText(Lang.tr("server.builds.partial",
-                        outcome.failed()));
+                // Частичная установка — это ошибка, а не успех: показываем
+                // диалог, иначе пользователь видит лишь строку статуса.
+                UiErrors.fail(statusLabel, owner,
+                        Lang.tr("server.builds.partial", outcome.failed()),
+                        Lang.tr("server.builds.install.failed.title"),
+                        Lang.tr("server.builds.partial", outcome.failed()));
             } else {
                 statusLabel.setText(Lang.tr("server.builds.ready",
                         outcome.profile().name()));

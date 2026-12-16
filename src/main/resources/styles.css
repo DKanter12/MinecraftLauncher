@@ -1970,6 +1970,25 @@
     -fx-effect: dropshadow(three-pass-box, rgba(53, 209, 123, 0.30), 16, 0, 0, 4);
 }
 
+/* Глобальное перетаскивание сборки в любое место окна */
+.scene-drop-overlay {
+    -fx-background-color: rgba(7, 19, 12, 0.55);
+    -fx-border-color: #65E99A;
+    -fx-border-width: 2;
+}
+
+.scene-drop-hint {
+    -fx-background-color: #12161A;
+    -fx-background-radius: 12;
+    -fx-border-color: rgba(53, 209, 123, 0.55);
+    -fx-border-radius: 12;
+    -fx-border-width: 1;
+    -fx-text-fill: #F2F4F5;
+    -fx-font-size: 15px;
+    -fx-font-weight: 700;
+    -fx-padding: 14 22 14 22;
+}
+
 .import-drop-icon {
     -fx-font-size: 34px;
     -fx-alignment: center;
@@ -3888,8 +3907,7 @@
 
 /* ------------------------------ News + quick actions ------------------------------ */
 
-.news-widget,
-.quick-widget {
+.news-widget {
     -fx-background-color: #1B1E22;
     -fx-background-radius: 16;
     -fx-border-color: #30363B;
@@ -3967,38 +3985,6 @@
     -fx-background-color: #35D17B;
     -fx-pref-width: 16;
     -fx-min-width: 16;
-}
-
-.quick-action-btn {
-    -fx-background-color: #202429;
-    -fx-background-radius: 12;
-    -fx-border-color: #2C3239;
-    -fx-border-radius: 12;
-    -fx-alignment: center-left;
-    -fx-padding: 0 14 0 11;
-    -fx-cursor: hand;
-}
-
-.quick-action-btn:hover {
-    -fx-background-color: #252B31;
-    -fx-border-color: #3B434A;
-}
-
-.quick-action-btn:pressed {
-    -fx-background-color: #2C3238;
-}
-
-.quick-action-icon {
-    -fx-background-color: rgba(53, 209, 123, 0.09);
-    -fx-background-radius: 9;
-    -fx-border-color: rgba(53, 209, 123, 0.13);
-    -fx-border-radius: 9;
-}
-
-.quick-action-text {
-    -fx-text-fill: #E8ECEF;
-    -fx-font-size: 13px;
-    -fx-font-weight: 600;
 }
 
 /* ------------------------------ Section headers ------------------------------ */
