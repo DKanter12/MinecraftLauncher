@@ -3,8 +3,6 @@ package org.example.launcher.infrastructure.loaders;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -17,6 +15,7 @@ import com.google.gson.JsonSyntaxException;
 
 import org.example.launcher.domain.model.ModLoaderVersion;
 import org.example.launcher.infrastructure.common.JsonStrings;
+import org.example.launcher.infrastructure.http.ResilientHttp;
 
 /**
  * Поставщик {@link ModLoaderVersionProvider} для Quilt Loader на официальном
@@ -37,7 +36,6 @@ public class QuiltVersionProvider implements ModLoaderVersionProvider {
 
     private final String metaUrl;
     private final String gameVersionsUrl;
-    private final HttpClient httpClient;
 
     public QuiltVersionProvider() {
         this(DEFAULT_META_URL);
@@ -48,69 +46,32 @@ public class QuiltVersionProvider implements ModLoaderVersionProvider {
     }
 
     public QuiltVersionProvider(String metaUrl, String gameVersionsUrl) {
-        this(metaUrl, gameVersionsUrl, HttpClient.newBuilder()
-                .connectTimeout(Duration.ofSeconds(15))
-                .followRedirects(HttpClient.Redirect.ALWAYS)
-                .build());
+        this(metaUrl, gameVersionsUrl, null);
     }
 
     public QuiltVersionProvider(String metaUrl, String gameVersionsUrl,
-                                HttpClient httpClient) {
+                                HttpClient ignored) {
         this.metaUrl = metaUrl.endsWith("/") ? metaUrl : metaUrl + "/";
         this.gameVersionsUrl = gameVersionsUrl;
-        this.httpClient = httpClient;
     }
 
     @Override
     public List<ModLoaderVersion> fetchVersions(String minecraftVersion) throws IOException {
-        HttpRequest request = HttpRequest.newBuilder(
-                        URI.create(metaUrl + minecraftVersion))
-                .timeout(Duration.ofSeconds(30))
-                .GET()
-                .build();
-
-        String body;
-        try {
-            HttpResponse<String> response = httpClient.send(request,
-                    HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() != 200) {
-                throw new IOException("Quilt meta returned HTTP "
-                        + response.statusCode() + " for MC " + minecraftVersion);
-            }
-            body = response.body();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IOException("Interrupted while fetching Quilt versions", e);
-        }
-
+        String body = ResilientHttp.getString(
+                URI.create(metaUrl + minecraftVersion),
+                Duration.ofSeconds(30));
         List<ModLoaderVersion> versions = parseVersions(body, minecraftVersion);
         if (versions.isEmpty()) {
             throw new IOException("No Quilt Loader versions found for MC "
-                    + minecraftVersion + " — the version may be unsupported");
+                    + minecraftVersion + " - the version may be unsupported");
         }
         return versions;
     }
 
     @Override
     public java.util.Set<String> fetchSupportedMinecraftVersions() throws IOException {
-        HttpRequest request = HttpRequest.newBuilder(URI.create(gameVersionsUrl))
-                .timeout(Duration.ofSeconds(30))
-                .GET()
-                .build();
-
-        String body;
-        try {
-            HttpResponse<String> response = httpClient.send(request,
-                    HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() != 200) {
-                throw new IOException("Quilt meta returned HTTP "
-                        + response.statusCode() + " for the game version list");
-            }
-            body = response.body();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IOException("Interrupted while fetching Quilt game versions", e);
-        }
+        String body = ResilientHttp.getString(URI.create(gameVersionsUrl),
+                Duration.ofSeconds(30));
         return parseGameVersions(body);
     }
 

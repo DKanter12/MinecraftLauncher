@@ -3,8 +3,6 @@ package org.example.launcher.infrastructure.loaders;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -17,6 +15,7 @@ import org.example.launcher.infrastructure.filesystem.GameDirectory;
 import org.example.launcher.infrastructure.download.InstallationProgress;
 import org.example.launcher.infrastructure.download.InstallationResult;
 import org.example.launcher.infrastructure.download.InstallationService;
+import org.example.launcher.infrastructure.http.ResilientHttp;
 import org.example.launcher.domain.model.ModLoaderVersion;
 import org.example.launcher.domain.model.VersionMetadata;
 
@@ -49,16 +48,14 @@ public class MetaProfileModLoaderInstaller implements ModLoaderInstaller {
             "https://meta.quiltmc.org/v3/versions/loader/{mc}/{v}/profile/json";
 
     private final String profileUrlTemplate;
-    private final HttpClient httpClient;
     private final ModLoaderMetadataMerger merger;
     private final InstallationService installationService;
 
     public MetaProfileModLoaderInstaller(String profileUrlTemplate,
-                                         HttpClient httpClient,
+                                         HttpClient ignored,
                                          ModLoaderMetadataMerger merger,
                                          InstallationService installationService) {
         this.profileUrlTemplate = profileUrlTemplate;
-        this.httpClient = httpClient;
         this.merger = merger;
         this.installationService = installationService;
     }
@@ -110,22 +107,12 @@ public class MetaProfileModLoaderInstaller implements ModLoaderInstaller {
                 .replace("{mc}", mcVersion)
                 .replace("{v}", loaderVersion);
 
-        HttpRequest request = HttpRequest.newBuilder(URI.create(url))
-                .timeout(Duration.ofSeconds(30))
-                .GET()
-                .build();
-
         try {
-            HttpResponse<String> response = httpClient.send(request,
-                    HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() != 200) {
-                throw new IOException("Profile endpoint returned HTTP "
-                        + response.statusCode() + " for " + url);
-            }
-            return response.body();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IOException("Interrupted while fetching loader profile", e);
+            return ResilientHttp.getString(URI.create(url),
+                    Duration.ofSeconds(30));
+        } catch (IOException e) {
+            throw new IOException("Failed to fetch loader profile from "
+                    + url + ": " + e.getMessage(), e);
         }
     }
 

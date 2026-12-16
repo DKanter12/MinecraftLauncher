@@ -44,6 +44,7 @@ tasks.test {
 
 tasks.withType<JavaCompile> {
     options.encoding = "UTF-8"
+    options.release.set(17)
     options.compilerArgs.add("-Xlint:deprecation")
 }
 

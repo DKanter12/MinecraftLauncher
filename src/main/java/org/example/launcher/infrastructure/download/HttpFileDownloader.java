@@ -3,42 +3,40 @@ package org.example.launcher.infrastructure.download;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.util.Objects;
 
+import org.example.launcher.infrastructure.http.ResilientHttp;
+
 /**
- * Реализация {@link FileDownloader} на основе {@link HttpClient}.
- * <p>
- * Сначала загружает во временный файл, затем атомарно перемещает его в
- * целевой путь. Это исключает частично повреждённые файлы на диске при
- * прерывании загрузки.
+ * Скачивает файлы по URL во временный {@code .part} и атомарно переносит
+ * готовый файл на место. Использует {@link ResilientHttp}, который перебирает
+ * все адреса хоста (сначала доступные), поэтому блокировка одного CDN-адреса
+ * не ломает загрузку библиотек Fabric.
  */
 public class HttpFileDownloader implements FileDownloader {
 
     private static final String TEMP_SUFFIX = ".part";
     private static final Duration DEFAULT_TIMEOUT = Duration.ofMinutes(5);
 
-    private final HttpClient httpClient;
     private final Duration requestTimeout;
 
     public HttpFileDownloader() {
-        this(HttpClient.newBuilder()
-                .connectTimeout(Duration.ofSeconds(15))
-                .followRedirects(HttpClient.Redirect.ALWAYS)
-                .build());
+        this(DEFAULT_TIMEOUT);
     }
 
-    public HttpFileDownloader(HttpClient httpClient) {
-        this(httpClient, DEFAULT_TIMEOUT);
+    public HttpFileDownloader(HttpClient ignored) {
+        this(ignored, DEFAULT_TIMEOUT);
     }
 
-    public HttpFileDownloader(HttpClient httpClient, Duration requestTimeout) {
-        this.httpClient = Objects.requireNonNull(httpClient);
+    public HttpFileDownloader(HttpClient ignored, Duration requestTimeout) {
+        this(requestTimeout);
+    }
+
+    private HttpFileDownloader(Duration requestTimeout) {
         this.requestTimeout = Objects.requireNonNull(requestTimeout);
     }
 
@@ -56,28 +54,17 @@ public class HttpFileDownloader implements FileDownloader {
                 targetPath.getFileName() + TEMP_SUFFIX);
 
         try {
-            HttpRequest request = HttpRequest.newBuilder(URI.create(url))
-                    .timeout(requestTimeout)
-                    .GET()
-                    .build();
-
-            HttpResponse<Path> response = httpClient.send(request,
-                    HttpResponse.BodyHandlers.ofFile(tempFile));
-
-            if (response.statusCode() != 200) {
-                throw new IOException("HTTP " + response.statusCode()
-                        + " downloading " + url);
+            URI uri;
+            try {
+                uri = URI.create(url);
+            } catch (IllegalArgumentException e) {
+                throw new IOException("Invalid URL: " + url, e);
             }
-
-            long size = Files.size(tempFile);
+            long size = ResilientHttp.download(uri, tempFile,
+                    requestTimeout);
             Files.move(tempFile, targetPath,
                     StandardCopyOption.REPLACE_EXISTING);
             return size;
-
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            deleteQuietly(tempFile);
-            throw new IOException("Download interrupted: " + url, e);
         } catch (IOException e) {
             deleteQuietly(tempFile);
             throw e;
