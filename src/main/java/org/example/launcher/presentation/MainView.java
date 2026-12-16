@@ -275,7 +275,6 @@ public class MainView {
     private ColorPicker themeAccentPicker;
     private HBox themePreview;
     private TextField javaPathField;
-    private Label serverSessionLabel;
     private Label footerVersionLabel;
     private Label currentVersionLabel;
     private Label updateStatusLabel;
@@ -550,20 +549,20 @@ public class MainView {
 
     /** Левая тёмная панель: бренд, разделы и карточка профиля. */
     private VBox buildAppSidebar() {
-        ImageView creeper = imageView("/images/decor/creeper.png", 32, 32);
-        if (creeper != null) {
-            creeper.setSmooth(true);
+        ImageView brandMark = imageView("/icon.png", 42, 42);
+        if (brandMark != null) {
+            brandMark.setSmooth(true);
         }
         StackPane brandIcon = new StackPane();
         brandIcon.getStyleClass().add("sidebar-brand-icon");
         brandIcon.setMinSize(44, 44);
         brandIcon.setPrefSize(44, 44);
         brandIcon.setMaxSize(44, 44);
-        if (creeper != null) {
-            brandIcon.getChildren().add(creeper);
+        if (brandMark != null) {
+            brandIcon.getChildren().add(brandMark);
         }
 
-        Label brandName = new Label("DKanter");
+        Label brandName = new Label("MDD");
         brandName.getStyleClass().add("sidebar-brand-name");
         Label brandSub = new Label("LAUNCHER");
         brandSub.getStyleClass().add("sidebar-brand-sub");
@@ -3247,7 +3246,7 @@ public class MainView {
             Files.createDirectories(file.getParent());
             try (OutputStream out = Files.newOutputStream(file)) {
                 properties.store(out,
-                        "DKanter Launcher: stable build cover assignments");
+                        "MDD Launcher: stable build cover assignments");
             }
         } catch (IOException | RuntimeException e) {
             LOG.log(Level.WARNING, "Could not save cover assignments", e);
@@ -4169,21 +4168,6 @@ public class MainView {
         VBox javaBox = new VBox(6, javaTitle, javaRow, javaHint);
         javaBox.getStyleClass().add("settings-group");
 
-        Label serverTitle = new Label(Lang.tr("server.title"));
-        serverTitle.getStyleClass().add("section-title");
-        serverSessionLabel = new Label();
-        serverSessionLabel.getStyleClass().add("settings-value");
-        serverSessionLabel.setWrapText(true);
-        Button serverButton = new Button(Lang.tr("settings.server.sign"));
-        serverButton.getStyleClass().add("quick-select-button");
-        serverButton.setOnAction(e -> {
-            onServerLogin();
-            refreshSettingsView();
-        });
-        VBox serverBox = new VBox(6, serverTitle, serverSessionLabel,
-                serverButton);
-        serverBox.getStyleClass().add("settings-group");
-
         Label updatesTitle = new Label(Lang.tr("settings.updates"));
         updatesTitle.getStyleClass().add("section-title");
         currentVersionLabel = new Label();
@@ -4266,16 +4250,44 @@ public class MainView {
         aboutBox.getStyleClass().add("settings-group");
 
         VBox content = new VBox(12, languageBox, themeBox, dirBox, javaBox,
-                serverBox, updatesBox, buildsBox, aboutBox);
+                updatesBox, buildsBox, aboutBox);
         content.setPadding(new Insets(16));
 
-        // Настройки не помещаются на низких окнах — даём прокрутку
+        // Настройки не помещаются на низких окнах — даём прокрутку.
+        // Колесо мыши по умолчанию двигает ScrollPane слишком медленно,
+        // поэтому шаг прокрутки задаём явно (см. enableFastWheelScroll).
         ScrollPane view = new ScrollPane(content);
         view.setFitToWidth(true);
         view.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         view.getStyleClass().add("cards-scroll");
+        enableFastWheelScroll(view, content);
         VBox.setVgrow(view, Priority.ALWAYS);
         return view;
+    }
+
+    /**
+     * Ускоряет прокрутку колёсиком мыши: стандартный шаг JavaFX — всего
+     * несколько десятков пикселей на щелчок, из-за чего длинные страницы
+     * (настройки) «еле двигаются». Здесь один щелчок прокручивает ~110 px,
+     * плавные тачпады сохраняют пропорциональность.
+     */
+    private static void enableFastWheelScroll(ScrollPane view, Region content) {
+        final double pixelsPerNotch = 110.0;
+        view.addEventFilter(javafx.scene.input.ScrollEvent.SCROLL, event -> {
+            double deltaY = event.getDeltaY();
+            if (deltaY == 0) {
+                return;
+            }
+            double scrollable = content.getBoundsInLocal().getHeight()
+                    - view.getViewportBounds().getHeight();
+            if (scrollable <= 0) {
+                return;
+            }
+            double step = -deltaY * pixelsPerNotch / scrollable;
+            double next = Math.max(0, Math.min(1, view.getVvalue() + step));
+            view.setVvalue(next);
+            event.consume();
+        });
     }
 
     /**
@@ -4301,7 +4313,6 @@ public class MainView {
     }
 
     private void refreshSettingsView() {
-        if (serverSessionLabel == null) return;
         if (languageCombo != null
                 && languageCombo.getSelectionModel().getSelectedItem()
                         != Lang.getLanguage()) {
@@ -4310,12 +4321,6 @@ public class MainView {
         if (themePreview != null) {
             refreshThemePreview();
         }
-        serverSessionLabel.setText(serverSession == null
-                ? Lang.tr("settings.server.offline")
-                : Lang.tr("settings.server.on", serverSession.accountName(),
-                        serverSession.isAdmin()
-                                ? Lang.tr("server.role.admin")
-                                : Lang.tr("server.role.user")));
         if (currentVersionLabel != null) {
             currentVersionLabel.setText(
                     Lang.tr("settings.current", AppVersion.current()));
@@ -4657,31 +4662,6 @@ public class MainView {
                     Lang.tr("update.noservice"));
         }
         return service.check();
-    }
-
-    /**
-     * Вход на сервер лаунчера (или выход). Диалог выполняет
-     * весь процесс; после хранится только токен — принесённая им роль
-     * решает, станут ли доступны административные функции (публикация
-     * сборок).
-     */
-    private void onServerLogin() {
-        ServerSession result = ServerLoginDialog.show(
-                (Stage) root.getScene().getWindow(), serverAuthService, serverSession);
-        boolean changed = result != serverSession;
-        serverSession = result;
-        if (changed) {
-            statusLabel.setText(serverSession == null
-                    ? Lang.tr("server.signedout.status")
-                    : Lang.tr("server.signedin.status",
-                            serverSession.accountName(),
-                            serverSession.isAdmin()
-                                    ? " (" + Lang.tr("server.role.admin")
-                                            + ")"
-                                    : ""));
-        }
-        refreshProfilesView();
-        refreshSettingsView();
     }
 
     // ------------------------------------------------------------------

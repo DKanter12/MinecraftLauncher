@@ -78,7 +78,7 @@ public class LauncherApplication extends Application {
 
         // Обычное окно Windows с системной рамкой: свернуть, развернуть
         // и закрыть обрабатывает сама операционная система.
-        stage.setTitle("DKanter Launcher");
+        stage.setTitle("MDD Launcher");
         stage.setMinWidth(1100);
         stage.setMinHeight(700);
         stage.setScene(scene);
@@ -103,9 +103,9 @@ public class LauncherApplication extends Application {
             }
         });
         // Тёмная системная рамка окна независимо от темы Windows.
-        WindowsWindowTheme.applyDarkToLauncher("DKanter Launcher");
+        WindowsWindowTheme.applyDarkToLauncher("MDD Launcher");
         Platform.runLater(() ->
-                WindowsWindowTheme.applyDarkToLauncher("DKanter Launcher"));
+                WindowsWindowTheme.applyDarkToLauncher("MDD Launcher"));
 
         // Отладочная вёрстка-проверка: -Dmdd.snapshot=<файл> снимет
         // интерфейс в PNG и закроет приложение (см. DebugSnapshot).

@@ -3198,11 +3198,9 @@
 }
 
 .sidebar-brand-icon {
-    -fx-background-color: linear-gradient(to bottom right, #43D383, #229E5B);
-    -fx-background-radius: 13;
-    -fx-border-color: rgba(101, 233, 154, 0.38);
-    -fx-border-radius: 13;
-    -fx-effect: dropshadow(gaussian, rgba(53, 209, 123, 0.24), 12, 0.18, 0, 3);
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-effect: dropshadow(gaussian, rgba(53, 209, 123, 0.32), 14, 0.2, 0, 3);
 }
 
 .sidebar-brand-name {
