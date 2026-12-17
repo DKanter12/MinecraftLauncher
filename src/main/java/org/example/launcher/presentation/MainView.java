@@ -99,8 +99,9 @@ import org.example.launcher.infrastructure.download.DownloadResult;
 import org.example.launcher.infrastructure.download.DownloadTask;
 import org.example.launcher.infrastructure.download.InstallationProgress;
 import org.example.launcher.infrastructure.download.InstallationResult;
-import org.example.launcher.application.build.ModpackImporter;
 import org.example.launcher.application.build.ServerBuildInstaller;
+import org.example.launcher.application.importer.ImportReport;
+import org.example.launcher.application.importer.ImportService;
 import org.example.launcher.domain.model.GameProfile;
 import org.example.launcher.domain.model.MinecraftVersion;
 import org.example.launcher.domain.model.ModLoaderVersion;
@@ -190,7 +191,7 @@ public class MainView {
     private final CreateBuildUseCase createBuildUseCase;
     private final AccountManager accountManager;
     private final BuildLaunchManager buildLaunchManager;
-    private final ModpackImporter modpackImporter;
+    private final ImportService importService;
 
     private BorderPane root;
     private StackPane sceneRoot;
@@ -392,7 +393,7 @@ public class MainView {
         this.createBuildUseCase = context.createBuildUseCase();
         this.accountManager = context.accountManager();
         this.buildLaunchManager = context.buildLaunchManager();
-        this.modpackImporter = new ModpackImporter(createBuildUseCase,
+        this.importService = new ImportService(createBuildUseCase,
                 modLoaderRegistry, buildRepository, new UrlFetcher());
         serverSession = null;
         applyDistributionSettings();
@@ -1711,13 +1712,10 @@ public class MainView {
                     continue;
                 }
                 Path path = file.toPath();
-                // Импорт живёт на своей странице: переключаемся, чтобы
-                // пользователь сразу увидел диалог и прогресс.
-                showView(View.IMPORT);
-                if (file.isDirectory()) {
-                    importFolderAsBuild(path);
+                if (!file.isDirectory() && isDatapackDrop(path)) {
+                    installDatapack(path);
                 } else {
-                    routeImportFile(path);
+                    openImportDialog(path);
                 }
                 handled = true;
                 break;
@@ -1730,20 +1728,22 @@ public class MainView {
         event.consume();
     }
 
+    /**
+     * .zip-датапак (pack.mcmeta) не является сборкой — такие архивы
+     * по-прежнему устанавливаются в миры выбранной сборки.
+     */
+    private static boolean isDatapackDrop(Path archive) {
+        String name = archive.getFileName().toString()
+                .toLowerCase(java.util.Locale.ROOT);
+        if (name.endsWith(".mrpack") || !name.endsWith(".zip")) {
+            return false;
+        }
+        return !isModrinthPack(archive) && isDatapackPack(archive);
+    }
+
     /** Диалог выбора архива модпака (.mrpack / .zip). */
     private void chooseImportFile() {
-        FileChooser chooser = new FileChooser();
-        chooser.setTitle(Lang.tr("import.chooser.title"));
-        chooser.getExtensionFilters().addAll(
-                new FileChooser.ExtensionFilter(
-                        Lang.tr("import.chooser.filter"),
-                        "*.mrpack", "*.zip"),
-                new FileChooser.ExtensionFilter("All files", "*.*"));
-        Stage owner = (Stage) root.getScene().getWindow();
-        java.io.File file = chooser.showOpenDialog(owner);
-        if (file != null) {
-            routeImportFile(file.toPath());
-        }
+        openImportDialog(null);
     }
 
     /** Выбор обычной папки существующей сборки. */
@@ -1757,7 +1757,7 @@ public class MainView {
         Stage owner = (Stage) root.getScene().getWindow();
         java.io.File folder = chooser.showDialog(owner);
         if (folder != null) {
-            importFolderAsBuild(folder.toPath());
+            openImportDialog(folder.toPath());
         }
     }
 
@@ -1771,19 +1771,6 @@ public class MainView {
         java.io.File file = chooser.showOpenDialog(owner);
         if (file != null) {
             installDatapack(file.toPath());
-        }
-    }
-
-    /** Определяет тип архива: Modrinth-пак, датапак или обычная папка сборки. */
-    private void routeImportFile(Path pack) {
-        String name = pack.getFileName().toString()
-                .toLowerCase(java.util.Locale.ROOT);
-        if (name.endsWith(".mrpack") || isModrinthPack(pack)) {
-            startImport(pack);
-        } else if (isDatapackPack(pack)) {
-            installDatapack(pack);
-        } else {
-            startPlainArchiveImport(pack);
         }
     }
 
@@ -1803,101 +1790,87 @@ public class MainView {
         }
     }
 
-    /**
-     * Обычный ZIP без манифеста Modrinth: распаковываем во временную папку
-     * и добавляем как сборку из папки (старый способ импорта).
-     */
-    private void startPlainArchiveImport(Path pack) {
-        importStatusLabel.setText(Lang.tr("import.zip.plain"));
-        Task<Path> task = new Task<>() {
-            @Override
-            protected Path call() throws Exception {
-                Path extracted = extractArchive(pack);
-                return unwrapSingleRoot(extracted);
-            }
-        };
-        task.setOnSucceeded(e -> {
-            Path folder = task.getValue();
-            LOG.info(() -> "Archive unpacked for folder import: " + folder);
-            importFolderAsBuild(folder);
-        });
-        task.setOnFailed(e -> {
-            Throwable cause = task.getException();
-            LOG.log(Level.WARNING, "Archive import failed", cause);
-            importStatusLabel.setText(Lang.tr("import.failed",
-                    cause == null ? "" : cause.getMessage()));
-        });
-        FxTasks.run("import-unzip", task);
-    }
-
-    /** Безопасная распаковка ZIP (защита от zip-slip). */
-    private static Path extractArchive(Path pack) throws IOException {
-        Path temp = Files.createTempDirectory("mdd-import-");
-        try (ZipFile zip = new ZipFile(pack.toFile())) {
-            var entries = zip.entries();
-            while (entries.hasMoreElements()) {
-                ZipEntry entry = entries.nextElement();
-                String name = entry.getName().replace('\\', '/');
-                if (name.isBlank() || name.startsWith("/")
-                        || name.contains("..") || name.contains(":")) {
-                    throw new IOException("Unsafe path in archive: " + name);
-                }
-                Path target = temp.resolve(name).normalize();
-                if (!target.startsWith(temp)) {
-                    throw new IOException("Unsafe path in archive: " + name);
-                }
-                if (entry.isDirectory()) {
-                    Files.createDirectories(target);
-                } else {
-                    Files.createDirectories(target.getParent());
-                    try (InputStream in = zip.getInputStream(entry)) {
-                        Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
-                    }
-                    target.toFile().deleteOnExit();
-                }
-            }
-        }
-        temp.toFile().deleteOnExit();
-        return temp;
-    }
-
-    /** Если архив содержит одну корневую папку — импортируем её содержимое. */
-    private static Path unwrapSingleRoot(Path dir) throws IOException {
-        try (var children = Files.list(dir)) {
-            List<Path> entries = children.toList();
-            if (entries.size() == 1 && Files.isDirectory(entries.get(0))) {
-                return entries.get(0);
-            }
-        }
-        return dir;
-    }
+    // --- Универсальный импорт сборок: модальный мастер ImportDialog ---
 
     /**
-     * Импорт сборки из обычной папки: пользователь выбирает загрузчик и
-     * версию, после создания инстанса содержимое папки копируется в него.
+     * Открывает универсальный мастер импорта (выбор источника → анализ →
+     * предпросмотр → прогресс → отчёт). Вся логика импорта живёт в
+     * {@link ImportService}/{@code ImportDialog}; MainView только открывает
+     * окно и отражает его отчёт в главном окне.
      */
-    private void importFolderAsBuild(Path source) {
+    private void openImportDialog(Path initialSource) {
         if (manifestVersions.isEmpty()) {
-            importStatusLabel.setText(
-                    versionsLoadFailed ? Lang.tr("versions.retry")
-                            : Lang.tr("versions.wait"));
+            String message = versionsLoadFailed
+                    ? Lang.tr("versions.retry") : Lang.tr("versions.wait");
+            statusLabel.setText(message);
+            if (importStatusLabel != null) {
+                importStatusLabel.setText(message);
+            }
             if (versionsLoadFailed) {
                 loadVersions();
             }
             return;
         }
         Stage owner = (Stage) root.getScene().getWindow();
-        NewInstanceDialog.Result result = NewInstanceDialog.show(
-                owner, modLoaderRegistry, manifestVersions);
-        if (result == null) {
+        ImportDialog.Result result = ImportDialog.show(owner, importService,
+                modLoaderRegistry, buildRepository, manifestVersions,
+                initialSource);
+        if (result == null || result.report() == null) {
             return;
         }
-        importStatusLabel.setText(Lang.tr("import.folder.running",
-                source.getFileName() == null ? source.toString()
-                        : source.getFileName().toString()));
-        LOG.info(() -> "Folder import started: " + source
-                + " -> " + result.name());
-        createInstance(result, false, source);
+        applyImportReport(result);
+    }
+
+    /** Показывает итог импорта в строках статуса и обновляет библиотеку. */
+    private void applyImportReport(ImportDialog.Result result) {
+        ImportReport report = result.report();
+        LOG.info(() -> "Import finished: format=" + report.format()
+                + ", stage=" + report.finalStage()
+                + ", success=" + report.success()
+                + ", partial=" + report.partial()
+                + ", cancelled=" + report.cancelled()
+                + ", downloaded=" + report.downloaded()
+                + ", copied=" + report.copied()
+                + ", skipped=" + report.skipped()
+                + ", failed=" + report.failed()
+                + ", mods=" + report.mods()
+                + ", configs=" + report.configs()
+                + ", worlds=" + report.worlds()
+                + ", bytes=" + report.bytes()
+                + ", issues=" + report.issues().size());
+
+        String importMessage;
+        String statusMessage;
+        if (report.cancelled()) {
+            importMessage = Lang.tr("import.dialog.result.cancelled.text");
+            statusMessage = Lang.tr("import.dialog.result.cancelled");
+        } else if (report.success() && !report.partial()) {
+            importMessage = Lang.tr("import.complete", report.packName());
+            statusMessage = Lang.tr("import.done.status", report.packName());
+        } else if (report.success()) {
+            importMessage = Lang.tr("import.dialog.result.partial.text",
+                    report.packName());
+            statusMessage = Lang.tr("import.dialog.result.partial");
+        } else {
+            String detail = report.errorMessage().isBlank()
+                    ? Lang.tr("import.error.generic")
+                    : report.errorMessage();
+            importMessage = Lang.tr("import.failed", detail);
+            statusMessage = Lang.tr("import.failed.short");
+        }
+        if (importStatusLabel != null) {
+            importStatusLabel.setText(importMessage);
+        }
+        statusLabel.setText(statusMessage);
+
+        ModdedProfile profile = report.profile();
+        if (profile != null) {
+            if (result.openBuild()) {
+                jumpToInstance(profile);
+            } else {
+                refreshModdedProfiles(profile.id());
+            }
+        }
     }
 
     /**
@@ -1971,96 +1944,6 @@ public class MainView {
             importStatusLabel.setText(Lang.tr("import.failed",
                     e.getMessage() == null ? "" : e.getMessage()));
         }
-    }
-
-    /** Копирует содержимое папки в игровой каталог созданной сборки. */
-    private static void copyDirectoryContents(Path source, Path target)
-            throws IOException {
-        Path src = source.toAbsolutePath().normalize();
-        Path dst = target.toAbsolutePath().normalize();
-        if (dst.startsWith(src) || src.startsWith(dst)) {
-            throw new IOException("Source and target folders overlap: "
-                    + src + " / " + dst);
-        }
-        try (var stream = Files.walk(src)) {
-            for (Path path : (Iterable<Path>) stream::iterator) {
-                if (path.equals(src)) {
-                    continue;
-                }
-                Path out = dst.resolve(src.relativize(path).toString());
-                if (Files.isDirectory(path)) {
-                    Files.createDirectories(out);
-                } else {
-                    Files.createDirectories(out.getParent());
-                    Files.copy(path, out, StandardCopyOption.REPLACE_EXISTING,
-                            StandardCopyOption.COPY_ATTRIBUTES);
-                }
-            }
-        }
-    }
-
-    /**
-     * Запускает фоновый импорт: версии Mojang должны быть загружены
-     * (манифест нужен для подбора версии игры из .mrpack).
-     */
-    private void startImport(Path pack) {
-        if (manifestVersions.isEmpty()) {
-            importStatusLabel.setText(
-                    versionsLoadFailed ? Lang.tr("versions.retry")
-                            : Lang.tr("versions.wait"));
-            if (versionsLoadFailed) {
-                loadVersions();
-            }
-            return;
-        }
-        importStatusLabel.setText(Lang.tr("import.running"));
-        LOG.info(() -> "Import started: " + pack);
-        Stage owner = (Stage) root.getScene().getWindow();
-        InstallProgressDialog progressDialog = new InstallProgressDialog(owner);
-        progressDialog.setTitle(Lang.tr("import.progress.title"));
-
-        Task<ModpackImporter.Result> task = new Task<>() {
-            @Override
-            protected ModpackImporter.Result call() throws Exception {
-                return modpackImporter.importPack(pack, manifestVersions,
-                        progressDialog);
-            }
-        };
-        // Прогресс-окно видно сразу: скачивание и распаковка
-        // отображаются полосой, файлом и статистикой — не мелкой строкой
-        progressDialog.show();
-        task.setOnSucceeded(e -> {
-            ModpackImporter.Result result = task.getValue();
-            LOG.info(() -> "Import finished: " + result.packName()
-                    + " — downloaded=" + result.downloaded()
-                    + ", unpacked=" + result.unpacked()
-                    + ", skipped=" + result.skipped()
-                    + ", failed=" + result.failed());
-            importStatusLabel.setText(Lang.tr("import.done",
-                    result.packName(), result.downloaded(),
-                    result.unpacked(), result.failed()));
-            statusLabel.setText(Lang.tr("import.done.status",
-                    result.packName()));
-            jumpToInstance(result.profile());
-        });
-        task.setOnFailed(e -> {
-            Throwable cause = task.getException();
-            if (cause instanceof ModpackImporter.DuplicatePackException dup) {
-                LOG.info(() -> "Import rejected: duplicate pack "
-                        + dup.packName());
-                importStatusLabel.setText(Lang.tr("import.duplicate",
-                        dup.packName()));
-                statusLabel.setText(Lang.tr("import.duplicate.short"));
-            } else {
-                LOG.log(Level.WARNING, "Modpack import failed", cause);
-                importStatusLabel.setText(Lang.tr("import.failed",
-                        cause == null ? "" : cause.getMessage()));
-                statusLabel.setText(Lang.tr("import.failed.short"));
-            }
-            progressDialog.onComplete(new InstallationResult(
-                    0, 0, 0, 1, 0, List.of()));
-        });
-        FxTasks.run("import-pack", task);
     }
 
     // --- Вид «Создать»: hero-панель мастера + умные бандлы (быстрый старт) ---
@@ -2264,7 +2147,7 @@ public class MainView {
         importBuildButton.setTooltip(new Tooltip(
                 Lang.tr("instances.import.tip")));
         importBuildButton.setMinWidth(Region.USE_PREF_SIZE);
-        importBuildButton.setOnAction(e -> showView(View.IMPORT));
+        importBuildButton.setOnAction(e -> openImportDialog(null));
 
         Button bulkButton = iconButton("dots",
                 Lang.tr("instances.bulk"), "ghost-button");
@@ -6307,17 +6190,6 @@ public class MainView {
      */
     private void createInstance(NewInstanceDialog.Result result,
                                 boolean playWhenReady) {
-        createInstance(result, playWhenReady, null);
-    }
-
-    /**
-     * @param playWhenReady запустить инстанс сразу после создания
-     * @param copySource    папка, содержимое которой нужно перенести в
-     *                      созданную сборку (импорт), либо {@code null}
-     */
-    private void createInstance(NewInstanceDialog.Result result,
-                                boolean playWhenReady,
-                                Path copySource) {
         Build build = new Build(
                 result.name(),
                 result.mcVersion().id(),
@@ -6366,15 +6238,8 @@ public class MainView {
                 // Весь пайплайн — в CreateBuildUseCase:
                 // isVersionDownloaded -> downloadVersion + повторная проверка
                 // -> createBuildDirectory + populateBuildDirectories
-                ModdedProfile profile = createBuildUseCase.createBuild(
+                return createBuildUseCase.createBuild(
                         request, progressDialog);
-                if (copySource != null) {
-                    Path gameDir = buildRepository.resolveGameDir(profile);
-                    LOG.info(() -> "Copying imported folder " + copySource
-                            + " -> " + gameDir);
-                    copyDirectoryContents(copySource, gameDir);
-                }
-                return profile;
             }
         };
         task.setOnSucceeded(e -> {

@@ -4123,3 +4123,324 @@
     -fx-font-size: 13px;
     -fx-font-weight: 600;
 }
+
+/* ============================ Universal Import dialog ============================ */
+
+.import-subtitle {
+    -fx-text-fill: #8A929B;
+    -fx-font-size: 12px;
+}
+
+.import-stepper {
+    -fx-padding: 2 0 2 0;
+}
+
+.import-step {
+    -fx-background-color: #171B1F;
+    -fx-text-fill: #737B84;
+    -fx-font-size: 11.5px;
+    -fx-font-weight: 600;
+    -fx-background-radius: 8;
+    -fx-border-color: #272C31;
+    -fx-border-radius: 8;
+    -fx-border-width: 1;
+    -fx-padding: 6 10 6 10;
+    -fx-alignment: center;
+}
+
+.import-step-active {
+    -fx-background-color: rgba(53, 209, 123, 0.14);
+    -fx-text-fill: #65E99A;
+    -fx-border-color: rgba(53, 209, 123, 0.45);
+}
+
+.import-step-done {
+    -fx-background-color: rgba(53, 209, 123, 0.07);
+    -fx-text-fill: #A4ABB3;
+    -fx-border-color: rgba(53, 209, 123, 0.22);
+}
+
+.import-step-error {
+    -fx-background-color: rgba(228, 93, 101, 0.14);
+    -fx-text-fill: #E45D65;
+    -fx-border-color: rgba(228, 93, 101, 0.45);
+}
+
+.import-step-cancelled {
+    -fx-background-color: rgba(240, 180, 80, 0.12);
+    -fx-text-fill: #F0B450;
+    -fx-border-color: rgba(240, 180, 80, 0.40);
+}
+
+.import-scroll {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+
+.import-scroll > .viewport {
+    -fx-background-color: transparent;
+}
+
+.import-scroll > .corner {
+    -fx-background-color: transparent;
+}
+
+.import-content {
+    -fx-background-color: transparent;
+    -fx-padding: 2 6 4 2;
+}
+
+.import-section-title {
+    -fx-text-fill: #F2F4F5;
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+}
+
+.import-field-label {
+    -fx-text-fill: #8A929B;
+    -fx-font-size: 11.5px;
+    -fx-font-weight: 600;
+}
+
+.import-muted {
+    -fx-text-fill: #A4ABB3;
+    -fx-font-size: 12px;
+}
+
+.import-description {
+    -fx-text-fill: #A4ABB3;
+    -fx-font-size: 12.5px;
+}
+
+.import-folder-value {
+    -fx-text-fill: #E7EBEE;
+    -fx-font-size: 12px;
+    -fx-background-color: #111518;
+    -fx-background-radius: 9;
+    -fx-border-color: #2A3036;
+    -fx-border-radius: 9;
+    -fx-border-width: 1;
+    -fx-padding: 9 11 9 11;
+}
+
+.import-combo {
+    -fx-background-color: #111518;
+    -fx-background-radius: 10;
+    -fx-border-color: #30363B;
+    -fx-border-radius: 10;
+    -fx-border-width: 1;
+    -fx-padding: 2 4 2 4;
+}
+
+.import-combo:hover {
+    -fx-border-color: #3D454D;
+}
+
+.import-combo:focused {
+    -fx-border-color: #35D17B;
+}
+
+.import-combo .list-cell {
+    -fx-background-color: transparent;
+    -fx-text-fill: #F2F4F5;
+    -fx-font-size: 12.5px;
+    -fx-padding: 7 8 7 8;
+}
+
+.import-combo .list-cell:filled:selected,
+.import-combo .list-cell:filled:hover {
+    -fx-background-color: transparent;
+    -fx-text-fill: #F2F4F5;
+}
+
+.import-combo .arrow-button {
+    -fx-background-color: transparent;
+}
+
+.import-combo .arrow {
+    -fx-background-color: #A4ABB3;
+}
+
+.import-combo:disabled {
+    -fx-opacity: 0.55;
+}
+
+.import-combo .combo-box-popup .list-view {
+    -fx-background-color: #1B1E22;
+    -fx-background-radius: 10;
+    -fx-border-color: #30363B;
+    -fx-border-radius: 10;
+    -fx-border-width: 1;
+    -fx-padding: 4;
+}
+
+.import-combo .combo-box-popup .list-cell {
+    -fx-background-color: transparent;
+    -fx-text-fill: #E7EBEE;
+    -fx-background-radius: 7;
+    -fx-padding: 7 9 7 9;
+}
+
+.import-combo .combo-box-popup .list-cell:hover,
+.import-combo .combo-box-popup .list-cell:filled:selected {
+    -fx-background-color: rgba(53, 209, 123, 0.16);
+    -fx-text-fill: #F2F4F5;
+}
+
+.import-summary-card {
+    -fx-background-color: #111518;
+    -fx-background-radius: 12;
+    -fx-border-color: #272C31;
+    -fx-border-radius: 12;
+    -fx-border-width: 1;
+    -fx-padding: 12 14 12 14;
+}
+
+.import-summary-line {
+    -fx-text-fill: #D7DDE2;
+    -fx-font-size: 12px;
+}
+
+.import-issues-card {
+    -fx-background-color: rgba(17, 21, 24, 0.85);
+    -fx-background-radius: 10;
+    -fx-border-color: #2A3036;
+    -fx-border-radius: 10;
+    -fx-border-width: 1;
+    -fx-padding: 10 12 10 12;
+}
+
+.import-issues-error {
+    -fx-border-color: rgba(228, 93, 101, 0.40);
+    -fx-background-color: rgba(228, 93, 101, 0.07);
+}
+
+.import-issues-warning {
+    -fx-border-color: rgba(240, 180, 80, 0.32);
+    -fx-background-color: rgba(240, 180, 80, 0.05);
+}
+
+.import-issues-title {
+    -fx-text-fill: #E7EBEE;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+}
+
+.import-issue-line {
+    -fx-text-fill: #B7BEC5;
+    -fx-font-size: 11.5px;
+}
+
+.import-warning-text {
+    -fx-text-fill: #F0B450;
+    -fx-font-size: 11.5px;
+}
+
+.import-error-text {
+    -fx-text-fill: #E45D65;
+    -fx-font-size: 11.5px;
+}
+
+.import-success-text {
+    -fx-text-fill: #65E99A;
+    -fx-font-size: 11.5px;
+}
+
+.import-dialog-dropzone {
+    -fx-padding: 24 20 24 20;
+    -fx-background-color: rgba(53, 209, 123, 0.03);
+}
+
+.import-icon-box {
+    -fx-background-color: #111518;
+    -fx-background-radius: 14;
+    -fx-border-color: #2A3036;
+    -fx-border-radius: 14;
+    -fx-border-width: 1;
+    -fx-alignment: center;
+}
+
+.import-icon-placeholder {
+    -fx-font-size: 28px;
+    -fx-text-fill: #8A929B;
+}
+
+.import-duplicate-box {
+    -fx-background-color: rgba(240, 180, 80, 0.06);
+    -fx-background-radius: 10;
+    -fx-border-color: rgba(240, 180, 80, 0.25);
+    -fx-border-radius: 10;
+    -fx-border-width: 1;
+    -fx-padding: 10 12 10 12;
+}
+
+.import-checkbox {
+    -fx-text-fill: #D7DDE2;
+    -fx-font-size: 12px;
+}
+
+.import-checkbox .box {
+    -fx-background-color: #111518;
+    -fx-border-color: #3D454D;
+    -fx-border-radius: 4;
+    -fx-background-radius: 4;
+}
+
+.import-checkbox:selected .box {
+    -fx-background-color: #35D17B;
+    -fx-border-color: #35D17B;
+}
+
+.import-checkbox:selected .mark {
+    -fx-background-color: #08130C;
+}
+
+.import-stage-line {
+    -fx-text-fill: #E7EBEE;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+}
+
+.import-result-icon {
+    -fx-min-width: 42;
+    -fx-min-height: 42;
+    -fx-max-width: 42;
+    -fx-max-height: 42;
+    -fx-background-radius: 999;
+    -fx-alignment: center;
+    -fx-font-size: 18px;
+    -fx-font-weight: bold;
+}
+
+.import-result-icon-success {
+    -fx-background-color: rgba(53, 209, 123, 0.16);
+    -fx-text-fill: #65E99A;
+    -fx-border-color: rgba(53, 209, 123, 0.45);
+    -fx-border-radius: 999;
+    -fx-border-width: 1;
+}
+
+.import-result-icon-warning {
+    -fx-background-color: rgba(240, 180, 80, 0.16);
+    -fx-text-fill: #F0B450;
+    -fx-border-color: rgba(240, 180, 80, 0.45);
+    -fx-border-radius: 999;
+    -fx-border-width: 1;
+}
+
+.import-result-icon-error {
+    -fx-background-color: rgba(228, 93, 101, 0.16);
+    -fx-text-fill: #E45D65;
+    -fx-border-color: rgba(228, 93, 101, 0.45);
+    -fx-border-radius: 999;
+    -fx-border-width: 1;
+}
+
+.import-result-icon-cancelled {
+    -fx-background-color: rgba(164, 171, 179, 0.14);
+    -fx-text-fill: #A4ABB3;
+    -fx-border-color: rgba(164, 171, 179, 0.35);
+    -fx-border-radius: 999;
+    -fx-border-width: 1;
+}
