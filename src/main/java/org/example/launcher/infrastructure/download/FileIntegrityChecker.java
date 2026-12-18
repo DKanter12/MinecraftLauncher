@@ -1,11 +1,16 @@
 package org.example.launcher.infrastructure.download;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+
+import org.example.launcher.domain.model.AssetIndex;
 import org.example.launcher.domain.model.DownloadInfo;
 import org.example.launcher.domain.model.Library;
 import org.example.launcher.domain.model.VersionMetadata;
@@ -91,12 +96,45 @@ public class FileIntegrityChecker {
 
         // Файл asset-индекса
         metadata.assetIndex().ifPresent(ai -> {
-            Path indexFile = gameDir.assetIndexFile(ai.id());
-            checkFile(indexFile, ai.sha1().orElse(null),
-                    "asset index " + ai.id(), problems);
+            checkAssetIndex(gameDir.assetIndexFile(ai.id()), ai, problems);
         });
 
         return problems;
+    }
+
+    /**
+     * Проверяет asset-индекс.
+     * <p>
+     * Игре нужна только карта объектов внутри файла, поэтому индекс считается
+     * пригодным, если он разбирается как JSON с {@code objects} — даже когда
+     * SHA-1 не совпадает с манифестом (локальная копия могла быть сохранена
+     * другой программой в иной сериализации). Это позволяет запускать уже
+     * скачанные сборки без интернета, не перекачивая индекс.
+     */
+    private void checkAssetIndex(Path indexFile,
+                                 AssetIndex index,
+                                 List<String> problems) {
+        if (!exists(indexFile)) {
+            problems.add("asset index " + index.id() + " (" + indexFile + ")");
+            return;
+        }
+        if (isValid(indexFile, index.sha1().orElse(null))
+                || isReadableAssetIndex(indexFile)) {
+            return;
+        }
+        problems.add("asset index " + index.id()
+                + " (corrupt index JSON: " + indexFile + ")");
+    }
+
+    /** Разбирается ли файл как настоящий asset-индекс (карта {@code objects}). */
+    private static boolean isReadableAssetIndex(Path file) {
+        try {
+            JsonObject root = JsonParser.parseString(
+                    Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
+            return root.has("objects") && root.get("objects").isJsonObject();
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     private void checkFile(Path path, String expectedSha1, String description,

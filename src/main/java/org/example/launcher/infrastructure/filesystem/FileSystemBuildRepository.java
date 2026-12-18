@@ -131,12 +131,25 @@ public class FileSystemBuildRepository implements BuildRepository {
             for (JsonElement elem : root.getAsJsonArray("profiles")) {
                 if (!elem.isJsonObject()) continue;
                 ModdedProfile profile = fromJson(elem.getAsJsonObject());
-                if (profile != null) {
+                if (profile != null && isPresent(profile)) {
                     result.add(profile);
                 }
             }
         }
         return result;
+    }
+
+    /**
+     * Существует ли ещё папка сборки. Сборка живёт, пока живёт её игровой
+     * каталог: если папку удалили с диска, инстанс пропадает из интерфейса.
+     * Запись реестра при этом не удаляется, поэтому возвращённая на место
+     * папка снова появится в списке.
+     */
+    private boolean isPresent(ModdedProfile profile) {
+        if (profile.gameDirPath() == null || profile.gameDirPath().isBlank()) {
+            return true;
+        }
+        return Files.isDirectory(storage.root().resolve(profile.gameDirPath()));
     }
 
     /**

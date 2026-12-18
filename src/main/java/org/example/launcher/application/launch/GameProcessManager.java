@@ -3,6 +3,8 @@ package org.example.launcher.application.launch;
 import java.io.IOException;
 import java.util.Objects;
 
+import org.example.launcher.infrastructure.os.WindowsWindowTheme;
+
 /**
  * Создаёт процесс Minecraft с рабочей директорией сборки.
  * Благодаря этому у каждой сборки свои моды, миры, конфиги и логи,
@@ -25,6 +27,9 @@ public class GameProcessManager {
             Process process = new ProcessBuilder(command.fullCommand())
                     .directory(command.workingDirectory().toFile())
                     .start();
+            // Рамка окна Minecraft тоже тёмная, даже если в Windows
+            // выбрана светлая тема.
+            WindowsWindowTheme.applyDarkToProcessWindows(process.pid());
             return new GameProcess(
                     new org.example.launcher.domain.model.MinecraftProcess(
                             process),

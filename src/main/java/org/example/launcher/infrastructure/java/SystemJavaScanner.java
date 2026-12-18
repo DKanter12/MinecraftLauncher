@@ -34,7 +34,13 @@ import org.example.launcher.infrastructure.common.OsDetector;
 public class SystemJavaScanner implements JavaScanner {
 
     private static final Pattern JAVA_VERSION_PATTERN =
-            Pattern.compile("version \"(\\d+)(?:\\.(\\d+))?(?:\\.(\\d+))?");
+            Pattern.compile("version \"([^\"]+)\"");
+    private static final Pattern MAJOR_PATTERN =
+            Pattern.compile("^(\\d+)(?:\\.(\\d+))?");
+
+    /** Результат опроса {@code java -version}: мажор и признак EA/loom. */
+    private record VersionInfo(int major, boolean prerelease) {
+    }
 
     @Override
     public List<JavaRuntime> scanInstalledRuntimes() {
@@ -87,18 +93,21 @@ public class SystemJavaScanner implements JavaScanner {
             }
         }
 
-        Optional<Integer> version = probeVersion(javaExe);
+        Optional<VersionInfo> version = probeVersion(javaExe);
         if (version.isEmpty()) {
             return null;
         }
 
-        return new JavaRuntime(javaExe.toAbsolutePath().normalize(), version.get(), source);
+        return new JavaRuntime(javaExe.toAbsolutePath().normalize(),
+                version.get().major(), source, null,
+                version.get().prerelease());
     }
 
     /**
-     * Запускает {@code java -version} и извлекает major-версию из stdout.
+     * Запускает {@code java -version} и извлекает major-версию и признак
+     * предварительной сборки из stdout.
      */
-    private Optional<Integer> probeVersion(Path javaExe) {
+    private Optional<VersionInfo> probeVersion(Path javaExe) {
         try {
             ProcessBuilder pb = new ProcessBuilder(
                     javaExe.toString(), "-version");
@@ -110,10 +119,13 @@ public class SystemJavaScanner implements JavaScanner {
                 while ((line = reader.readLine()) != null) {
                     Matcher m = JAVA_VERSION_PATTERN.matcher(line);
                     if (m.find()) {
-                        int major = parseMajor(m);
+                        String token = m.group(1);
+                        int major = parseMajor(token);
                         if (major > 0) {
+                            boolean prerelease = isPrerelease(token);
                             process.waitFor();
-                            return Optional.of(major);
+                            return Optional.of(
+                                    new VersionInfo(major, prerelease));
                         }
                     }
                 }
@@ -128,17 +140,35 @@ public class SystemJavaScanner implements JavaScanner {
     }
 
     /**
-     * Извлекает major-версию из совпадения регулярного выражения.
+     * Извлекает major-версию из строки версии.
      * <p>
      * Версии до Java 9 выглядят как {@code 1.8.0_42} → major 8.<br>
      * Версии Java 9+ выглядят как {@code 17.0.1} или {@code 21} → major 17/21.
      */
-    private int parseMajor(Matcher m) {
+    private int parseMajor(String token) {
+        Matcher m = MAJOR_PATTERN.matcher(token);
+        if (!m.find()) {
+            return 0;
+        }
         int first = Integer.parseInt(m.group(1));
         if (first == 1 && m.group(2) != null) {
             return Integer.parseInt(m.group(2));
         }
         return first;
+    }
+
+    /**
+     * EA, early-access, loom и прочие тестовые сборки JDK могут не
+     * содержать API, появившегося только в финальном релизе. Их нельзя
+     * выбирать для запуска игры по умолчанию.
+     */
+    private static boolean isPrerelease(String versionToken) {
+        String t = versionToken.toLowerCase(java.util.Locale.ROOT);
+        return t.contains("-ea") || t.contains("+ea")
+                || t.contains("loom")
+                || t.contains("early-access") || t.contains("eap")
+                || t.contains("-rc") || t.contains("+rc")
+                || t.contains("-beta") || t.contains("-pre");
     }
 
     private void findOnPath(Map<Path, JavaRuntime> runtimes) {
@@ -163,10 +193,12 @@ public class SystemJavaScanner implements JavaScanner {
                     }
                 } else {
                     // Опросить напрямую
-                    Optional<Integer> ver = probeVersion(exe);
+                    Optional<VersionInfo> ver = probeVersion(exe);
                     ver.ifPresent(v -> {
-                        JavaRuntime rt = new JavaRuntime(exe.toAbsolutePath().normalize(), v,
-                                JavaRuntime.Source.PATH);
+                        JavaRuntime rt = new JavaRuntime(
+                                exe.toAbsolutePath().normalize(), v.major(),
+                                JavaRuntime.Source.PATH, null,
+                                v.prerelease());
                         runtimes.putIfAbsent(rt.javaExecutable(), rt);
                     });
                 }

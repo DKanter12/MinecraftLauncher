@@ -146,4 +146,43 @@ class FileIntegrityCheckerTest {
         assertFalse(checker.isValid(dir.resolve("missing.jar"), "good"));
         assertTrue(checker.checksumMatches(file, "good"));
     }
+
+    @Test
+    @DisplayName("asset index with a different hash but valid JSON is accepted (offline launch)")
+    void assetIndexAcceptedByContent(@TempDir Path dir) throws IOException {
+        VersionMetadata meta = metadataService.parseMetadata(VERSION_JSON, "1.21");
+        GameDirectory gameDir = new GameDirectory(dir);
+
+        createDummyFile(gameDir.clientJar("1.21"), "jar");
+        createDummyFile(gameDir.library("com/mojang/logging/1.1.1/logging-1.1.1.jar"), "lib");
+        // Индекс сохранён другой программой: SHA-1 не совпадает с манифестом,
+        // но внутри настоящая карта объектов.
+        createDummyFile(gameDir.assetIndexFile("21"),
+                "{\"objects\":{\"minecraft/sounds/a.ogg\":{\"hash\":\"x\",\"size\":1}}}");
+
+        FileIntegrityChecker checker = new FileIntegrityChecker(
+                (path, sha1) -> !path.getFileName().toString().equals("21.json"));
+
+        List<String> problems = checker.verifyFiles(meta, gameDir);
+        assertTrue(problems.isEmpty(), "No problems expected: " + problems);
+    }
+
+    @Test
+    @DisplayName("asset index that is not an index is reported as corrupt")
+    void assetIndexCorrupt(@TempDir Path dir) throws IOException {
+        VersionMetadata meta = metadataService.parseMetadata(VERSION_JSON, "1.21");
+        GameDirectory gameDir = new GameDirectory(dir);
+
+        createDummyFile(gameDir.clientJar("1.21"), "jar");
+        createDummyFile(gameDir.library("com/mojang/logging/1.1.1/logging-1.1.1.jar"), "lib");
+        createDummyFile(gameDir.assetIndexFile("21"), "not a json at all");
+
+        FileIntegrityChecker checker = new FileIntegrityChecker(
+                (path, sha1) -> !path.getFileName().toString().equals("21.json"));
+
+        List<String> problems = checker.verifyFiles(meta, gameDir);
+        assertEquals(1, problems.size());
+        assertTrue(problems.get(0).contains("asset index 21"), problems.toString());
+        assertTrue(problems.get(0).contains("corrupt"), problems.toString());
+    }
 }

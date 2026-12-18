@@ -35,16 +35,23 @@ public final class JavaRuntime {
     private final int majorVersion;
     private final Source source;
     private final String vendor;
+    private final boolean prerelease;
 
     public JavaRuntime(Path javaExecutable, int majorVersion, Source source, String vendor) {
+        this(javaExecutable, majorVersion, source, vendor, false);
+    }
+
+    public JavaRuntime(Path javaExecutable, int majorVersion, Source source,
+                       String vendor, boolean prerelease) {
         this.javaExecutable = Objects.requireNonNull(javaExecutable);
         this.majorVersion = majorVersion;
         this.source = Objects.requireNonNull(source);
         this.vendor = vendor;
+        this.prerelease = prerelease;
     }
 
     public JavaRuntime(Path javaExecutable, int majorVersion, Source source) {
-        this(javaExecutable, majorVersion, source, null);
+        this(javaExecutable, majorVersion, source, null, false);
     }
 
     /** Абсолютный путь к исполняемому файлу {@code java} (или {@code java.exe}). */
@@ -63,6 +70,15 @@ public final class JavaRuntime {
 
     public Optional<String> vendor() {
         return Optional.ofNullable(vendor);
+    }
+
+    /**
+     * Признак предварительной сборки (EA, early-access, loom и т.п.).
+     * Такие JDK могут не содержать методов, появившихся только в
+     * финальном релизе, и не должны выбираться по умолчанию.
+     */
+    public boolean prerelease() {
+        return prerelease;
     }
 
     /**

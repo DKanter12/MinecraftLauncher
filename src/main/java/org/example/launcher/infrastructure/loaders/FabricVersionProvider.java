@@ -3,8 +3,6 @@ package org.example.launcher.infrastructure.loaders;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -17,6 +15,7 @@ import com.google.gson.JsonSyntaxException;
 import org.example.launcher.domain.model.ModLoaderVersion;
 import org.example.launcher.domain.model.ModLoaderType;
 import org.example.launcher.infrastructure.common.JsonStrings;
+import org.example.launcher.infrastructure.http.ResilientHttp;
 
 /**
  * Поставщик {@link ModLoaderVersionProvider} для Fabric Loader на официальном
@@ -37,7 +36,6 @@ public class FabricVersionProvider implements ModLoaderVersionProvider {
 
     private final String metaUrl;
     private final String gameVersionsUrl;
-    private final HttpClient httpClient;
 
     public FabricVersionProvider() {
         this(DEFAULT_META_URL);
@@ -48,45 +46,32 @@ public class FabricVersionProvider implements ModLoaderVersionProvider {
     }
 
     public FabricVersionProvider(String metaUrl, String gameVersionsUrl) {
-        this(metaUrl, gameVersionsUrl, HttpClient.newBuilder()
-                .connectTimeout(Duration.ofSeconds(15))
-                .followRedirects(HttpClient.Redirect.ALWAYS)
-                .build());
+        this(metaUrl, gameVersionsUrl, null);
     }
 
     public FabricVersionProvider(String metaUrl, String gameVersionsUrl,
-                                 HttpClient httpClient) {
+                                 HttpClient ignored) {
         this.metaUrl = metaUrl.endsWith("/") ? metaUrl : metaUrl + "/";
         this.gameVersionsUrl = gameVersionsUrl;
-        this.httpClient = httpClient;
     }
 
     @Override
     public List<ModLoaderVersion> fetchVersions(String minecraftVersion) throws IOException {
-        HttpRequest request = HttpRequest.newBuilder(
-                        URI.create(metaUrl + minecraftVersion))
-                .timeout(Duration.ofSeconds(30))
-                .GET()
-                .build();
-
-        String body = sendWithRetry(request,
+        URI uri = URI.create(metaUrl + minecraftVersion);
+        String body = sendWithRetry(uri,
                 "Fabric versions for MC " + minecraftVersion);
         List<ModLoaderVersion> versions = parseVersions(body, minecraftVersion);
         if (versions.isEmpty()) {
             throw new IOException("No Fabric Loader versions found for MC "
-                    + minecraftVersion + " — the version may be unsupported");
+                    + minecraftVersion + " - the version may be unsupported");
         }
         return versions;
     }
 
     @Override
     public java.util.Set<String> fetchSupportedMinecraftVersions() throws IOException {
-        HttpRequest request = HttpRequest.newBuilder(URI.create(gameVersionsUrl))
-                .timeout(Duration.ofSeconds(30))
-                .GET()
-                .build();
-
-        String body = sendWithRetry(request, "Fabric game version list");
+        String body = sendWithRetry(URI.create(gameVersionsUrl),
+                "Fabric game version list");
         return parseGameVersions(body);
     }
 
@@ -95,7 +80,7 @@ public class FabricVersionProvider implements ModLoaderVersionProvider {
      * сети (таймаут, обрыв соединения): Fabric meta иногда отвечает
      * дольше обычного — без ретрая импорт падал целиком.
      */
-    private String sendWithRetry(HttpRequest request, String action)
+    private String sendWithRetry(URI uri, String action)
             throws IOException {
         IOException last = null;
         for (int attempt = 1; attempt <= 2; attempt++) {
@@ -109,19 +94,9 @@ public class FabricVersionProvider implements ModLoaderVersionProvider {
                 }
             }
             try {
-                HttpResponse<String> response = httpClient.send(request,
-                        HttpResponse.BodyHandlers.ofString());
-                if (response.statusCode() != 200) {
-                    throw new IOException("Fabric meta returned HTTP "
-                            + response.statusCode() + " for " + action);
-                }
-                return response.body();
-            } catch (java.net.ConnectException
-                    | java.net.http.HttpTimeoutException e) {
+                return ResilientHttp.getString(uri, Duration.ofSeconds(30));
+            } catch (IOException e) {
                 last = e;
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                throw new IOException("Interrupted while fetching " + action, e);
             }
         }
         throw new IOException("Failed to fetch " + action, last);

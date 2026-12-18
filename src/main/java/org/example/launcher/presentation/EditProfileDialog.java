@@ -68,6 +68,7 @@ public class EditProfileDialog extends Stage {
         memoryLabel.getStyleClass().add("section-title");
         memoryChips.setHgap(8);
         memoryChips.setVgap(8);
+        memoryChips.setPrefWrapLength(420);
         // РљРѕРјРїР°РєС‚РЅС‹Р№ СЂСЏРґ РїСЂРµСЃРµС‚РѕРІ вЂ” 2 / 4 / 8 Рё С‚.Рґ. Р±РµР· РјРЅРѕРіРѕС‚РѕС‡РёСЏ (FlowPane РЅРµ РґР°С‘С‚ СЃС…Р»РѕРїРЅСѓС‚СЊСЃСЏ РІ В«2...В»)
         addMemoryChip(Lang.tr("common.auto"), 0);
         addMemoryChip("2 " + Lang.tr("unit.gb"), 2048);
@@ -116,7 +117,7 @@ public class EditProfileDialog extends Stage {
                 errorLabel,
                 buttons);
         content.setPadding(new Insets(18));
-        content.setPrefWidth(440);
+        content.setPrefWidth(480);
 
         Scene scene = new Scene(content);
         ThemeManager.apply(scene);

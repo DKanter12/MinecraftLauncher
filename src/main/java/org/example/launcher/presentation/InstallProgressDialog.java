@@ -47,8 +47,17 @@ public class InstallProgressDialog extends Stage implements InstallationProgress
     private long downloadedBytes;
 
     public InstallProgressDialog(Stage owner) {
+        this(owner, true);
+    }
+
+    /**
+     * @param owner владелец окна
+     * @param modal {@code false} — диалог не блокирует главное окно
+     *              (используется при восстановлении перед запуском)
+     */
+    public InstallProgressDialog(Stage owner, boolean modal) {
         initStyle(StageStyle.UTILITY);
-        initModality(Modality.APPLICATION_MODAL);
+        initModality(modal ? Modality.APPLICATION_MODAL : Modality.NONE);
         initOwner(owner);
         setResizable(false);
         setTitle(Lang.tr("install.title"));

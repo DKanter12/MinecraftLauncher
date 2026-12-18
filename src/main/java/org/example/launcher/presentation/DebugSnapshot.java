@@ -42,7 +42,18 @@ public final class DebugSnapshot {
         Timeline timeline = new Timeline(new KeyFrame(
                 Duration.millis(delayMillis), e -> {
             try {
-                save(node.snapshot(new SnapshotParameters(), null), path);
+                SnapshotParameters params = new SnapshotParameters();
+                // Снимаем ровно видимую область сцены, без выступов
+                // эффектов/переполнения за границы окна.
+                if (node.getScene() != null) {
+                    double width = node.getScene().getWidth();
+                    double height = node.getScene().getHeight();
+                    if (width > 0 && height > 0) {
+                        params.setViewport(new javafx.geometry.Rectangle2D(
+                                0, 0, width, height));
+                    }
+                }
+                save(node.snapshot(params, null), path);
                 LOG.info(() -> "Snapshot saved: " + path);
             } catch (Exception ex) {
                 LOG.log(Level.WARNING, "Snapshot failed", ex);

@@ -89,7 +89,14 @@ public class DefaultJavaFinder implements JavaFinder {
                 .filter(rt -> exactMatch
                         ? rt.majorVersion() == requiredMajor
                         : rt.satisfies(requiredMajor))
-                .sorted(Comparator.comparingInt(JavaRuntime::majorVersion))
+                // Стабильные (GA) сборки важнее предварительных: EA/loom
+                // JDK может не содержать методов финального релиза и
+                // роняет игру с NoSuchMethodError. При равных версиях
+                // предпочитаем управляемый/явно выбранный рантайм.
+                .sorted(Comparator
+                        .comparing(JavaRuntime::prerelease)
+                        .thenComparingInt(JavaRuntime::majorVersion)
+                        .thenComparingInt(rt -> sourceRank(rt.source())))
                 .toList();
 
         if (compatible.isEmpty()) {
@@ -112,5 +119,17 @@ public class DefaultJavaFinder implements JavaFinder {
         }
 
         return JavaFindResult.found(compatible.get(0));
+    }
+
+    /** Приоритет источника рантайма при прочих равных (меньше — лучше). */
+    private static int sourceRank(JavaRuntime.Source source) {
+        return switch (source) {
+            case CUSTOM -> 0;
+            case MANAGED -> 1;
+            case JAVA_HOME -> 2;
+            case PATH -> 3;
+            case REGISTRY -> 4;
+            case COMMON_LOCATION -> 5;
+        };
     }
 }

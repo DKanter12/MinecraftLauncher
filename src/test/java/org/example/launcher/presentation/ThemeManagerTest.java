@@ -48,7 +48,7 @@ class ThemeManagerTest {
         // Текст почти белый на тёмном фоне.
         assertTrue(lum(p.get("text")) > 0.85);
         assertEquals("#FFFFFF", p.get("onAccent"));
-        assertEquals("#10C58B", p.get("accent"));
+        assertEquals(ThemeManager.DEFAULT_ACCENT, p.get("accent"));
     }
 
     private static double lum(String hex) {

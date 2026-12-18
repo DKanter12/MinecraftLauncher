@@ -85,6 +85,16 @@ public final class InstanceSettingsDialog extends Stage {
         StackPane tabContent = new StackPane(generalPane, modsPane,
                 javaPane);
 
+        // Вкладки имеют разную высоту; фиксированная область прокрутки
+        // не даёт окну «запомнить» высоту короткой вкладки и обрезать
+        // список пресетов ОЗУ на самой длинной.
+        ScrollPane tabScroll = new ScrollPane(tabContent);
+        tabScroll.setFitToWidth(true);
+        tabScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        tabScroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+        tabScroll.setPrefViewportHeight(286);
+        tabScroll.getStyleClass().add("settings-scroll");
+
         // РЎРёРЅС…СЂРѕРЅРёР·Р°С†РёСЏ РІРёРґРёРјРѕСЃС‚Рё РІРєР»Р°РґРѕРє
         List<ToggleButton> tabs = List.of(generalTab, modsTab, javaTab);
         List<VBox> panes = List.of(generalPane, modsPane, javaPane);
@@ -139,10 +149,10 @@ public final class InstanceSettingsDialog extends Stage {
         memoryField.textProperty().addListener(
                 (obs, old, val) -> validateSave(saveButton));
 
-        VBox content = new VBox(10, tabRow, tabContent, bottom);
+        VBox content = new VBox(10, tabRow, tabScroll, bottom);
         content.getStyleClass().add("window-dark");
         content.setPadding(new Insets(16));
-        content.setPrefWidth(480);
+        content.setPrefWidth(520);
 
         Scene scene = new Scene(content);
         ThemeManager.apply(scene);
@@ -326,6 +336,7 @@ public final class InstanceSettingsDialog extends Stage {
             this.field = field;
             chips.setHgap(8);
             chips.setVgap(8);
+            chips.setPrefWrapLength(430);
             add(Lang.tr("common.auto"), 0);
             add("2 " + Lang.tr("unit.gb"), 2048);
             add("4 " + Lang.tr("unit.gb"), 4096);
