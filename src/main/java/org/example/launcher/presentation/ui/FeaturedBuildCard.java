@@ -3,6 +3,7 @@ package org.example.launcher.presentation.ui;
 import javafx.animation.ScaleTransition;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
@@ -34,14 +35,19 @@ public final class FeaturedBuildCard extends StackPane {
         setPrefSize(620, 164);
         setMaxSize(660, 164);
 
-        Image icon = art != null ? art
-                : UiImages.resource("/images/brand/grass-block.png");
-        ImageView artView = new ImageView(icon);
-        artView.setFitWidth(60);
-        artView.setFitHeight(60);
-        artView.setPreserveRatio(true);
-        artView.setSmooth(true);
-        StackPane artWrap = new StackPane(artView);
+        Image icon = art;
+        Node artNode;
+        if (icon != null && !icon.isError()) {
+            ImageView artView = new ImageView(icon);
+            artView.setFitWidth(60);
+            artView.setFitHeight(60);
+            artView.setPreserveRatio(true);
+            artView.setSmooth(true);
+            artNode = artView;
+        } else {
+            artNode = BuildCoverArt.avatar(name, name, 60, 12);
+        }
+        StackPane artWrap = new StackPane(artNode);
         artWrap.getStyleClass().add("featured-art");
         artWrap.setMinSize(66, 66);
         artWrap.setPrefSize(66, 66);

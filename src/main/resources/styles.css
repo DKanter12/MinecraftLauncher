@@ -414,15 +414,6 @@
     -fx-text-fill: rgba(101, 233, 154, 0.88);
 }
 
-/* Ошибка последнего запуска: красная рамка */
-.instance-card-error {
-    -fx-border-color: rgba(228, 93, 101, 0.55);
-}
-
-.instance-card-error:hover {
-    -fx-border-color: rgba(228, 93, 101, 0.85);
-}
-
 /* Обложка занимает всю верхнюю область карточки, без внутренней рамки */
 .instance-banner {
     -fx-background-color: #1A1E22;
@@ -447,24 +438,6 @@
     -fx-border-color: rgba(255, 255, 255, 0.12);
     -fx-border-radius: 6;
     -fx-border-width: 1;
-}
-
-/* Простая текстовая обложка: версия крупно, загрузчик подписью */
-.instance-cover-plain {
-    -fx-background-color: linear-gradient(to bottom right,
-        #17241C 0%, #101418 58%, #0D1013 100%);
-}
-
-.instance-cover-version {
-    -fx-text-fill: #EAFBF1;
-    -fx-font-size: 30px;
-    -fx-font-weight: 800;
-}
-
-.instance-cover-caption {
-    -fx-text-fill: #8BF3B6;
-    -fx-font-size: 11px;
-    -fx-font-weight: 600;
 }
 
 /* ============================ Cover picker ============================ */
@@ -500,33 +473,6 @@
     -fx-font-size: 11.5px;
     -fx-font-weight: 600;
 }
-
-.cover-plain-preview {
-    -fx-background-color: linear-gradient(to bottom right,
-        #17241C 0%, #101418 60%, #0D1013 100%);
-}
-
-.cover-plain-version {
-    -fx-text-fill: #EAFBF1;
-    -fx-font-size: 20px;
-    -fx-font-weight: 800;
-}
-
-.cover-plain-sub {
-    -fx-text-fill: #8BF3B6;
-    -fx-font-size: 9.5px;
-    -fx-font-weight: 600;
-}
-
-.cover-theme-badge {
-    -fx-text-fill: #8BF3B6;
-    -fx-font-size: 9.5px;
-    -fx-font-weight: bold;
-    -fx-background-color: rgba(9, 12, 15, 0.70);
-    -fx-background-radius: 999;
-    -fx-padding: 2 8 2 8;
-}
-
 
 /* Быстрые действия на обложке: круглые иконки с полупрозрачным
    фоном, плавно проявляются при наведении на карточку */
@@ -742,21 +688,6 @@
     -fx-background-radius: 0 0 9 9;
     -fx-background-insets: 0;
     -fx-padding: 1;
-}
-
-/* Состояние «ошибка последнего запуска»: красный призыв повторить */
-.card-play-retry {
-    -fx-background-color: rgba(228, 93, 101, 0.14);
-    -fx-text-fill: #F58C93;
-    -fx-border-color: rgba(228, 93, 101, 0.55);
-    -fx-border-radius: 9;
-    -fx-border-width: 1;
-    -fx-effect: none;
-}
-
-.card-play-retry:hover {
-    -fx-background-color: rgba(228, 93, 101, 0.22);
-    -fx-text-fill: #FFB3B8;
 }
 
 /* Режим выбора: панель, чекбоксы и выделенная карточка */
@@ -3703,23 +3634,29 @@
     -fx-effect: dropshadow(gaussian, rgba(53, 209, 123, 0.16), 16, 0.15, 0, 4);
 }
 
-/* Текстовая обложка для сборок без картинки (режим plain) */
-.build-cover-plain {
-    -fx-background-color: linear-gradient(to bottom right,
-        #1A2B22 0%, #101418 58%, #0C0F12 100%);
-    -fx-background-radius: 16;
+/* Сгенерированная обложка с названием сборки */
+.build-cover-art {
+    -fx-background-color: #1B1E22;
 }
 
-.build-cover-version {
-    -fx-text-fill: rgba(234, 251, 241, 0.92);
-    -fx-font-size: 26px;
-    -fx-font-weight: 800;
+.build-cover-title {
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.50), 8, 0.2, 0, 1);
 }
 
-.build-cover-caption {
-    -fx-text-fill: #8BF3B6;
-    -fx-font-size: 10.5px;
-    -fx-font-weight: bold;
+.build-cover-meta {
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.45), 5, 0.15, 0, 1);
+}
+
+.build-cover-monogram {
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.25), 10, 0.1, 0, 2);
+}
+
+.build-cover-avatar {
+    -fx-background-color: #1B1E22;
+}
+
+.build-cover-avatar-text {
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.45), 6, 0.15, 0, 1);
 }
 
 .build-top-shade {

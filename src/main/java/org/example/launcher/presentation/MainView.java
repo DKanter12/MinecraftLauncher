@@ -1,8 +1,6 @@
 package org.example.launcher.presentation;
 
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -17,7 +15,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Properties;
 import java.util.Set;
 import java.util.Timer;
 import java.util.TimerTask;
@@ -137,6 +134,7 @@ import org.example.launcher.infrastructure.updater.PortableUpdateInstaller;
 import org.example.launcher.infrastructure.updater.UpdateService;
 import org.example.launcher.i18n.Lang;
 import org.example.launcher.presentation.ui.BuildCardView;
+import org.example.launcher.presentation.ui.BuildCoverArt;
 import org.example.launcher.presentation.ui.FeaturedBuildCard;
 import org.example.launcher.presentation.ui.Icons;
 import org.example.launcher.presentation.ui.NewsWidget;
@@ -170,11 +168,11 @@ public class MainView {
 
     private static final Logger LOG = Logger.getLogger(MainView.class.getName());
 
-    /** Пул обложек сборок: каждой сборке назначается своя картинка. */
-    private static final String[] COVER_POOL = {
+    /** Явные пейзажи, которые можно выбрать вручную для обложки. */
+    private static final Set<String> PHOTO_COVERS = Set.of(
             "castle", "vanilla", "hardcore", "skyblock", "forest",
             "sunset", "cherry", "night", "autumn", "mountain",
-            "hero", "update"};
+            "hero", "update");
 
     /** Файл-маркер выбранной обложки в каталоге сборки. */
     private static final String COVER_MARKER = "launcher-cover.txt";
@@ -232,17 +230,10 @@ public class MainView {
     /** Сколько карточек сборок в строке: 0 — автоматически по ширине. */
     private int instanceCardsPerRow = 0;
     private ComboBox<String> instancePerRowCombo;
-    /** Постоянная обложка каждой сборки (id → индекс пула, -1 — заглушка). */
-    private final Map<String, Integer> instanceCoverIndex = new HashMap<>();
-    /** Сохранённые привязки обложек: id сборки → имя картинки или "plain". */
-    private final Map<String, String> coverAssignments = new HashMap<>();
-    private boolean coverAssignmentsLoaded;
     /** Показывать заглушку загрузки, пока список сборок не прочитан. */
     private boolean instancesLoading = true;
     /** Текст ошибки чтения списка сборок, если загрузка не удалась. */
     private String instancesLoadError;
-    /** Сборка, у которой последний запуск упал: красное состояние карточки. */
-    private String lastFailedProfileId;
 
     // Новый главный экран, боковая навигация и общая шапка
     private VBox homeView;
@@ -1262,7 +1253,7 @@ public class MainView {
                         featured.name(),
                         homeInfo(featured),
                         Lang.tr(latest ? "home.latest" : "home.selected"),
-                        UiImages.resource("/images/brand/grass-block.png"),
+                        homeCover(featured),
                         launching,
                         () -> {
                             selectInstance(featured.id());
@@ -1405,8 +1396,19 @@ public class MainView {
         return Lang.tr(few ? "home.mods.few" : "home.mods.many", mods);
     }
 
-    /** Обложка сборки: своя иконка, иначе назначенная стабильная картинка. */
+    /**
+     * Обложка сборки на главной: своя сохранённая картинка/иконка либо
+     * явно выбранный пейзаж. {@code null} — карточка рисует сгенерированный
+     * арт с названием сборки.
+     */
     private Image homeCover(ModdedProfile profile) {
+        String mode = readCoverMode(profile);
+        if (mode.startsWith("photo:")) {
+            return coverByName(mode.substring("photo:".length()));
+        }
+        if ("plain".equals(mode) || "theme".equals(mode)) {
+            return null;
+        }
         Path custom = customInstanceIcon(profile);
         if (custom != null) {
             Image image = loadImage(custom.toUri().toString());
@@ -1414,18 +1416,7 @@ public class MainView {
                 return image;
             }
         }
-        Integer index = instanceCoverIndex.get(profile.id());
-        if (index == null || index < 0) {
-            return null;
-        }
-        return coverAt(index);
-    }
-
-    /** Обложка из пула по индексу: соседние карточки не повторяются. */
-    private Image coverAt(int index) {
-        int slot = Math.floorMod(index, COVER_POOL.length);
-        return UiImages.resource(
-                "/images/covers/" + COVER_POOL[slot] + "-hd.jpg");
+        return null;
     }
 
     /** Небольшой выбор сборки из карточки «Играть» на главной. */
@@ -2861,9 +2852,7 @@ public class MainView {
                     Lang.tr("instances.search.reset"), this::resetInstanceFilters));
         } else {
             for (ModdedProfile profile : shown) {
-                int cover = instanceCoverIndex.getOrDefault(profile.id(), -1);
-                instanceCards.getChildren().add(
-                        buildInstanceCard(profile, cover));
+                instanceCards.getChildren().add(buildInstanceCard(profile));
             }
             instanceCards.getChildren().add(buildAddInstanceCard());
         }
@@ -2991,151 +2980,6 @@ public class MainView {
         return 2;
     }
 
-    /** Постоянные обложки: не зависят от сортировки, фильтров и перезапуска. */
-    private void assignCoverIndices() {
-        loadCoverAssignments();
-        Set<String> alive = new HashSet<>();
-        for (ModdedProfile p : moddedProfiles) {
-            alive.add(p.id());
-        }
-        instanceCoverIndex.keySet().retainAll(alive);
-        coverAssignments.keySet().retainAll(alive);
-
-        // Сначала восстанавливаем сохранённые привязки. Одно изображение
-        // не может быть назначено двум сборкам автоматически.
-        Set<String> used = new HashSet<>();
-        for (ModdedProfile p : moddedProfiles) {
-            String saved = coverAssignments.get(p.id());
-            if (saved == null) {
-                continue;
-            }
-            if ("plain".equals(saved)) {
-                instanceCoverIndex.put(p.id(), -1);
-                continue;
-            }
-            int index = coverPoolIndex(saved);
-            if (index < 0 || !used.add(saved)) {
-                coverAssignments.remove(p.id());
-                continue;
-            }
-            instanceCoverIndex.put(p.id(), index);
-        }
-
-        // Новым сборкам выдаём только свободную картинку. Если пул
-        // исчерпан — качественная тематическая заглушка, а не повтор.
-        List<ModdedProfile> pending = new ArrayList<>();
-        for (ModdedProfile p : moddedProfiles) {
-            if (!instanceCoverIndex.containsKey(p.id())) {
-                pending.add(p);
-            }
-        }
-        pending.sort(Comparator
-                .comparing((ModdedProfile p) -> p.lastPlayedTime().orElse(null),
-                        Comparator.nullsLast(Comparator.reverseOrder()))
-                .thenComparing(p -> p.createdTime().orElse(null),
-                        Comparator.nullsLast(Comparator.reverseOrder()))
-                .thenComparing(p -> p.name().toLowerCase()));
-
-        boolean changed = false;
-        for (ModdedProfile p : pending) {
-            // Явный выбор пользователя или своя картинка — не тратим слот.
-            if (hasOwnCover(p)) {
-                continue;
-            }
-            String picked = null;
-            for (String name : COVER_POOL) {
-                if (!used.contains(name)) {
-                    picked = name;
-                    break;
-                }
-            }
-            if (picked != null) {
-                used.add(picked);
-                coverAssignments.put(p.id(), picked);
-                instanceCoverIndex.put(p.id(), coverPoolIndex(picked));
-            } else {
-                coverAssignments.put(p.id(), "plain");
-                instanceCoverIndex.put(p.id(), -1);
-            }
-            changed = true;
-        }
-        if (changed) {
-            saveCoverAssignments();
-        }
-    }
-
-    /** Есть ли у сборки собственная обложка (маркер или файл картинки). */
-    private boolean hasOwnCover(ModdedProfile profile) {
-        try {
-            if (!"auto".equals(readCoverMode(profile))) {
-                return true;
-            }
-        } catch (RuntimeException ignored) {
-            // недоступный каталог — считаем, что своей обложки нет
-        }
-        return customInstanceIcon(profile) != null;
-    }
-
-    private static int coverPoolIndex(String name) {
-        for (int i = 0; i < COVER_POOL.length; i++) {
-            if (COVER_POOL[i].equals(name)) {
-                return i;
-            }
-        }
-        return -1;
-    }
-
-    private Path coverAssignmentsPath() {
-        return GameDirectory.defaultDirectory().root()
-                .resolve("launcher")
-                .resolve("cover-assignments.properties");
-    }
-
-    /** Читает сохранённые привязки обложек (id сборки → картинка). */
-    private void loadCoverAssignments() {
-        if (coverAssignmentsLoaded) {
-            return;
-        }
-        coverAssignmentsLoaded = true;
-        Path file = coverAssignmentsPath();
-        if (!Files.isRegularFile(file)) {
-            return;
-        }
-        Properties properties = new Properties();
-        try (InputStream in = Files.newInputStream(file)) {
-            properties.load(in);
-        } catch (IOException | RuntimeException e) {
-            LOG.log(Level.FINE, "Could not read cover assignments", e);
-            return;
-        }
-        for (String id : properties.stringPropertyNames()) {
-            String value = properties.getProperty(id);
-            if (value != null && !value.isBlank()) {
-                coverAssignments.put(id, value.trim());
-            }
-        }
-    }
-
-    /** Сохраняет привязки, чтобы обложки не менялись после перезапуска. */
-    private void saveCoverAssignments() {
-        Path file = coverAssignmentsPath();
-        Properties properties = new Properties();
-        for (Map.Entry<String, String> entry : coverAssignments.entrySet()) {
-            if (entry.getKey() != null && entry.getValue() != null) {
-                properties.setProperty(entry.getKey(), entry.getValue());
-            }
-        }
-        try {
-            Files.createDirectories(file.getParent());
-            try (OutputStream out = Files.newOutputStream(file)) {
-                properties.store(out,
-                        "MDD Launcher: stable build cover assignments");
-            }
-        } catch (IOException | RuntimeException e) {
-            LOG.log(Level.WARNING, "Could not save cover assignments", e);
-        }
-    }
-
     private void layoutInstanceCardsLater() {
         layoutInstanceCards();
         Platform.runLater(this::layoutInstanceCards);
@@ -3211,10 +3055,9 @@ public class MainView {
         }
     }
 
-    private VBox buildInstanceCard(ModdedProfile profile, int coverIndex) {
+    private VBox buildInstanceCard(ModdedProfile profile) {
         boolean selected = profile.id().equals(selectedInstanceId);
         boolean launching = profile.id().equals(launchingProfileId);
-        boolean failed = profile.id().equals(lastFailedProfileId);
         boolean neverPlayed = profile.lastPlayedTime().isEmpty();
 
         VBox card = new VBox(0);
@@ -3228,9 +3071,6 @@ public class MainView {
         if (launching) {
             card.getStyleClass().add("instance-card-launching");
         }
-        if (failed && !launching) {
-            card.getStyleClass().add("instance-card-error");
-        }
         if (neverPlayed) {
             card.getStyleClass().add("instance-card-never");
         }
@@ -3240,7 +3080,7 @@ public class MainView {
         hoverLift(card, -2);
 
         // Обложка на всю верхнюю область карточки (16:9).
-        javafx.scene.Node banner = buildInstanceBanner(profile, coverIndex);
+        javafx.scene.Node banner = buildInstanceBanner(profile);
         card.getChildren().add(banner);
         if (bulkMode) {
             Object check = banner.getProperties().get("bulkCheck");
@@ -3279,7 +3119,6 @@ public class MainView {
         played.setPrefHeight(15);
         played.setMaxHeight(15);
 
-        boolean retry = failed && !launching;
         Button play = new Button();
         play.getStyleClass().add("card-play");
         boolean showProgress = launching && launchingProgress >= 0
@@ -3295,9 +3134,6 @@ public class MainView {
                 play.getStyleClass().add("card-play-launching");
             }
             launchingCardButton = play;
-        } else if (retry) {
-            playText = Lang.tr("card.retry").toUpperCase();
-            play.getStyleClass().add("card-play-retry");
         } else {
             playText = Lang.tr("button.play").toUpperCase();
             play.setGraphic(Icons.of("play", 11,
@@ -3400,38 +3236,27 @@ public class MainView {
     }
 
     /**
-     * Обложка карточки (16:9): кастомная картинка инстанса на весь баннер,
-     * иначе тёмный градиент с логотипом загрузчика по центру. В правом
+     * Обложка карточки (16:9): своя картинка/иконка или явно выбранный
+     * пейзаж, иначе сгенерированный арт с названием сборки. В правом
      * верхнем углу — два иконочных действия, видимые при наведении:
      * открыть папку игры и меню настроек профиля.
      */
-    private javafx.scene.Node buildInstanceBanner(ModdedProfile profile,
-                                                  int coverIndex) {
+    private javafx.scene.Node buildInstanceBanner(ModdedProfile profile) {
         StackPane banner = new StackPane();
         banner.setPrefHeight(140);
         banner.getStyleClass().add("instance-banner");
 
-        // Обложка: выбранный пользователем вариант, иначе своя картинка
-        // сборки или уникальная из пула по индексу.
+        // Обложка: явный пейзаж, своя иконка сборки или сгенерированный
+        // арт с названием сборки (без случайных картинок).
         String coverMode = readCoverMode(profile);
-        Path custom = null;
         Image image = null;
-        if ("plain".equals(coverMode)) {
-            banner.getChildren().add(plainCover(profile));
-        } else if (coverMode.startsWith("photo:")) {
+        if (coverMode.startsWith("photo:")) {
             image = coverByName(coverMode.substring("photo:".length()));
-        } else if ("theme".equals(coverMode)) {
-            image = coverAt(themeCoverIndex(profile));
-        } else if ("custom".equals(coverMode)) {
-            custom = customInstanceIcon(profile);
-            image = custom != null
-                    ? loadImage(custom.toUri().toString()) : null;
-        } else {
-            custom = customInstanceIcon(profile);
+        } else if (!"plain".equals(coverMode)
+                && !"theme".equals(coverMode)) {
+            Path custom = customInstanceIcon(profile);
             if (custom != null) {
                 image = loadImage(custom.toUri().toString());
-            } else if (coverIndex >= 0) {
-                image = coverAt(coverIndex);
             }
         }
         if (image != null && !image.isError()) {
@@ -3444,15 +3269,15 @@ public class MainView {
             cover.prefHeightProperty().bind(banner.heightProperty());
             UiImages.cover(cover, image);
             banner.getChildren().add(cover);
-        } else if ("auto".equals(coverMode)) {
-            // Свободных уникальных обложек не осталось — тематическая
-            // заглушка вместо повторного использования чужой картинки.
-            banner.getChildren().add(plainCover(profile));
-        } else if (!"plain".equals(coverMode)) {
-            StackPane fallback = new StackPane(
-                    Icons.of("cube", 34, Color.web("#4A545E")));
-            fallback.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
-            banner.getChildren().add(fallback);
+        } else {
+            String variant = "plain".equals(coverMode) ? "plain"
+                    : "theme".equals(coverMode) ? "theme" : "auto";
+            banner.getChildren().add(BuildCoverArt.banner(
+                    profile.name(),
+                    profile.minecraftVersion(),
+                    profile.isVanilla()
+                            ? "Vanilla" : profile.loaderType().displayName(),
+                    profile.id(), variant, 0));
         }
 
         // Компактная полупрозрачная метка загрузчика
@@ -3497,6 +3322,10 @@ public class MainView {
                     javafx.scene.input.MouseEvent::consume);
 
             quick.getChildren().addAll(folder, settings);
+            // HBox не должен растягиваться на всю ширину баннера, иначе
+            // выравнивание StackPane справа не сработает и кнопки
+            // останутся у левого края.
+            quick.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
             StackPane.setAlignment(quick, Pos.TOP_RIGHT);
             StackPane.setMargin(quick, new Insets(8));
             banner.getChildren().add(quick);
@@ -3529,48 +3358,12 @@ public class MainView {
         return null;
     }
 
-    /** Тематическая обложка-заглушка: уникальный оттенок для каждой сборки. */
-    private static StackPane plainCover(ModdedProfile profile) {
-        int hue = Math.floorMod(profile.id().hashCode(), 360);
-        Color top = Color.hsb(hue, 0.42, 0.24);
-        Color bottom = Color.hsb((hue + 46) % 360, 0.34, 0.11);
-
-        Label version = new Label(profile.minecraftVersion());
-        version.getStyleClass().add("instance-cover-version");
-        Label caption = new Label(profile.isVanilla()
-                ? "Vanilla" : profile.loaderType().displayName());
-        caption.getStyleClass().add("instance-cover-caption");
-        VBox text = new VBox(4, version, caption);
-        text.setAlignment(Pos.CENTER);
-
-        javafx.scene.Node glyph = Icons.of("cube", 82,
-                Color.hsb(hue, 0.55, 0.75, 0.16));
-        StackPane.setAlignment(glyph, Pos.CENTER_RIGHT);
-        StackPane.setMargin(glyph, new Insets(0, 14, 0, 0));
-
-        StackPane plain = new StackPane(glyph, text);
-        plain.getStyleClass().add("instance-cover-plain");
-        plain.setStyle("-fx-background-color: linear-gradient(to bottom right, "
-                + toHexColor(top) + " 0%, " + toHexColor(bottom)
-                + " 64%, #0B0E11 100%);");
-        return plain;
-    }
-
-    /** Тематическая картинка, привязанная к версии Minecraft. */
-    private static int themeCoverIndex(ModdedProfile profile) {
-        String key = profile.minecraftVersion() == null
-                ? "" : profile.minecraftVersion();
-        return Math.floorMod(key.hashCode(), COVER_POOL.length);
-    }
-
-    /** Картинка пула по имени; {@code null}, если имени нет в пуле. */
+    /** Картинка явно выбранного пейзажа; {@code null}, если имени нет. */
     private Image coverByName(String name) {
-        for (int i = 0; i < COVER_POOL.length; i++) {
-            if (COVER_POOL[i].equals(name)) {
-                return coverAt(i);
-            }
+        if (name == null || !PHOTO_COVERS.contains(name)) {
+            return null;
         }
-        return null;
+        return UiImages.resource("/images/covers/" + name + "-hd.jpg");
     }
 
     /** Читает выбранный режим обложки; по умолчанию {@code auto}. */
@@ -3615,6 +3408,7 @@ public class MainView {
             writeCoverMode(profile, picked);
             statusLabel.setText(Lang.tr("instance.cover.saved", profile.name()));
             refreshInstanceCards();
+            refreshHomeView();
         } catch (IOException e) {
             statusLabel.setText(
                     Lang.tr("instance.cover.failed", e.getMessage()));
@@ -3645,6 +3439,7 @@ public class MainView {
             writeCoverMode(profile, "custom");
             statusLabel.setText(Lang.tr("instance.icon.done", profile.name()));
             refreshInstanceCards();
+            refreshHomeView();
         } catch (IOException e) {
             statusLabel.setText(
                     Lang.tr("instance.icon.failed", e.getMessage()));
@@ -6282,7 +6077,6 @@ public class MainView {
         boolean loaded = false;
         try {
             moddedProfiles = buildRepository.loadProfiles();
-            assignCoverIndices();
             if (selectId != null) {
                 selectedInstanceId = selectId;
             } else if (selectedInstance() == null) {
@@ -6634,7 +6428,6 @@ public class MainView {
         // Попытка запуска сразу блокирует все кнопки «Играть»
         // (до обновления по терминальному колбэку)
         versionPlayInFlight = true;
-        lastFailedProfileId = null;
         launchingProgress = -1;
         launchingTotalTasks = 0;
         launchingDetail = "";
@@ -6682,7 +6475,6 @@ public class MainView {
                                         + report.category() + ", exit "
                                         + report.exitCode() + ")");
                                 Platform.runLater(() -> {
-                                    lastFailedProfileId = profile.id();
                                     refreshLaunchButtons();
                                     showServerCrashBar(profile, report);
                                     CrashWindow.show(owner, report);
@@ -6694,7 +6486,6 @@ public class MainView {
                                 LOG.warning(() -> "Launch failed: "
                                         + profile.versionId() + " — " + error);
                                 Platform.runLater(() -> {
-                                    lastFailedProfileId = profile.id();
                                     refreshLaunchButtons();
                                     UiErrors.fail(statusLabel, owner, error,
                                             Lang.tr("launch.launch.failed.title"),
@@ -6706,7 +6497,6 @@ public class MainView {
             }
         };
         launchTask.setOnFailed(e -> {
-            lastFailedProfileId = profile.id();
             refreshLaunchButtons();
             Throwable cause = launchTask.getException();
             LOG.log(Level.WARNING, "Launch task failed: "
@@ -6754,8 +6544,6 @@ public class MainView {
                         Lang.tr("launch.starting", profile.name()));
             }
             case RUNNING -> {
-                // Игра успешно стартовала — ошибка прошлой попытки снята
-                lastFailedProfileId = null;
                 launchingUiState = LaunchUiState.RUNNING;
                 launchingStatusText = Lang.tr("card.running");
                 launchingProgress = -1;

@@ -39,7 +39,7 @@ public final class BuildCardView extends StackPane {
             getStyleClass().add("build-card-selected");
         }
 
-        getChildren().add(coverNode(version, loader, cover));
+        getChildren().add(coverNode(id, name, version, loader, cover));
 
         Region shade = new Region();
         shade.getStyleClass().add("build-shade");
@@ -131,10 +131,11 @@ public final class BuildCardView extends StackPane {
     }
 
     /**
-     * Обложка карточки: присвоенное фото либо текстовая заглушка
-     * с версией и загрузчиком (стиль «plain»).
+     * Обложка карточки: настоящая картинка/иконка сборки, если она задана,
+     * иначе сгенерированный арт с названием сборки, версией и загрузчиком.
      */
-    private Node coverNode(String version, String loader, Image cover) {
+    private Node coverNode(String id, String name, String version,
+                           String loader, Image cover) {
         if (cover != null && !cover.isError()) {
             Region region = new Region();
             UiImages.cover(region, cover);
@@ -149,20 +150,10 @@ public final class BuildCardView extends StackPane {
             region.setMouseTransparent(true);
             return region;
         }
-        Label versionLabel = new Label(version == null ? "" : version);
-        versionLabel.getStyleClass().add("build-cover-version");
-        Label caption = new Label(loader == null ? "" : loader);
-        caption.getStyleClass().add("build-cover-caption");
-        VBox text = new VBox(3, versionLabel, caption);
-        text.setAlignment(Pos.CENTER);
-        text.setTranslateY(-4);
-        Node glyph = Icons.of("cube", 104, Color.web("#8BF3B6", 0.10));
-        StackPane.setAlignment(glyph, Pos.CENTER_RIGHT);
-        StackPane.setMargin(glyph, new Insets(0, 4, 22, 0));
-        StackPane plain = new StackPane(glyph, text);
-        plain.getStyleClass().add("build-cover-plain");
-        plain.setMouseTransparent(true);
-        return plain;
+        Node art = BuildCoverArt.card(name, version, loader, id,
+                "auto", 16);
+        art.setMouseTransparent(true);
+        return art;
     }
 
     private void animatePlay(Button play, double target) {

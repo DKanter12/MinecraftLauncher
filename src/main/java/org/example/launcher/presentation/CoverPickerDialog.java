@@ -1,7 +1,5 @@
 package org.example.launcher.presentation;
 
-import java.util.Objects;
-
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -25,6 +23,7 @@ import javafx.stage.StageStyle;
 
 import org.example.launcher.domain.model.ModdedProfile;
 import org.example.launcher.i18n.Lang;
+import org.example.launcher.presentation.ui.BuildCoverArt;
 import org.example.launcher.presentation.ui.Icons;
 import org.example.launcher.presentation.ui.UiImages;
 
@@ -73,7 +72,7 @@ public final class CoverPickerDialog extends Stage {
         Label photoTitle = sectionTitle(Lang.tr("cover.section.photos"));
         FlowPane photoTiles = new FlowPane(10, 10);
         for (String photo : PHOTOS) {
-            photoTiles.getChildren().add(photoTile(photo, current));
+            photoTiles.getChildren().add(photoTile(profile, photo, current));
         }
 
         VBox body = new VBox(16, header, styleTitle, styleTiles,
@@ -142,9 +141,9 @@ public final class CoverPickerDialog extends Stage {
         return tile;
     }
 
-    private Node photoTile(String photo, String current) {
+    private Node photoTile(ModdedProfile profile, String photo, String current) {
         Image image = photoImage(photo);
-        Node preview = image != null ? imageView(image) : autoPreview(null);
+        Node preview = image != null ? imageView(image) : autoPreview(profile);
         VBox tile = tile(photoLabel(photo), preview,
                 ("photo:" + photo).equals(current));
         tile.setOnMouseClicked(e -> {
@@ -185,61 +184,50 @@ public final class CoverPickerDialog extends Stage {
         return wrap;
     }
 
+    private static String profileName(ModdedProfile profile) {
+        return profile == null ? "Build" : profile.name();
+    }
+
+    private static String profileVersion(ModdedProfile profile) {
+        return profile == null || profile.minecraftVersion() == null
+                ? "" : profile.minecraftVersion();
+    }
+
+    private static String profileLoader(ModdedProfile profile) {
+        if (profile == null) return "";
+        return profile.isVanilla()
+                ? "Vanilla" : profile.loaderType().displayName();
+    }
+
+    private static String profileSeed(ModdedProfile profile) {
+        return profile == null ? "build" : profile.id();
+    }
+
     private static Node autoPreview(ModdedProfile profile) {
-        int index = profile == null ? 0
-                : Math.floorMod(Objects.hash(profile.id(), profile.name()),
-                        PHOTOS.length);
-        Image image = photoImage(PHOTOS[index]);
-        if (image == null) {
-            return placeholderPreview("?");
-        }
-        return imageView(image);
+        return BuildCoverArt.preview(
+                profileName(profile),
+                profileVersion(profile),
+                profileLoader(profile),
+                profileSeed(profile),
+                "auto", TILE_W, TILE_H);
     }
 
     private static Node themePreview(ModdedProfile profile) {
-        String key = profile == null || profile.minecraftVersion() == null
-                ? "" : profile.minecraftVersion();
-        Image image = photoImage(PHOTOS[Math.floorMod(key.hashCode(),
-                PHOTOS.length)]);
-        if (image == null) {
-            return placeholderPreview("V");
-        }
-        StackPane view = (StackPane) imageView(image);
-        Label badge = new Label(profile == null
-                ? "V" : profile.minecraftVersion());
-        badge.getStyleClass().add("cover-theme-badge");
-        view.getChildren().add(badge);
-        return view;
+        return BuildCoverArt.preview(
+                profileName(profile),
+                profileVersion(profile),
+                profileLoader(profile),
+                profileSeed(profile),
+                "theme", TILE_W, TILE_H);
     }
 
     private static Node plainPreview(ModdedProfile profile) {
-        Label version = new Label(profile == null
-                ? "1.21" : profile.minecraftVersion());
-        version.getStyleClass().add("cover-plain-version");
-        Label caption = new Label(profile == null || profile.isVanilla()
-                ? "Vanilla" : profile.loaderType().displayName());
-        caption.getStyleClass().add("cover-plain-sub");
-        VBox text = new VBox(3, version, caption);
-        text.setAlignment(Pos.CENTER);
-        StackPane plain = new StackPane(text);
-        plain.getStyleClass().addAll("cover-tile-preview",
-                "cover-plain-preview");
-        plain.setMinSize(TILE_W, TILE_H);
-        plain.setPrefSize(TILE_W, TILE_H);
-        plain.setMaxSize(TILE_W, TILE_H);
-        return plain;
-    }
-
-    private static Node placeholderPreview(String text) {
-        Label label = new Label(text);
-        label.getStyleClass().add("cover-plain-version");
-        StackPane pane = new StackPane(label);
-        pane.getStyleClass().addAll("cover-tile-preview",
-                "cover-plain-preview");
-        pane.setMinSize(TILE_W, TILE_H);
-        pane.setPrefSize(TILE_W, TILE_H);
-        pane.setMaxSize(TILE_W, TILE_H);
-        return pane;
+        return BuildCoverArt.preview(
+                profileName(profile),
+                profileVersion(profile),
+                profileLoader(profile),
+                profileSeed(profile),
+                "plain", TILE_W, TILE_H);
     }
 
     private static Image photoImage(String name) {
