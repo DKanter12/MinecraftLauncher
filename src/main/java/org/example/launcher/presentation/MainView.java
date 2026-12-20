@@ -132,11 +132,14 @@ import org.example.launcher.infrastructure.updater.AppVersion;
 import org.example.launcher.infrastructure.updater.LauncherUpdate;
 import org.example.launcher.infrastructure.updater.PortableUpdateInstaller;
 import org.example.launcher.infrastructure.updater.UpdateService;
+import org.example.launcher.application.cover.BuildCoverCatalog;
+import org.example.launcher.application.cover.BuildCoverSelector;
+import org.example.launcher.application.cover.BuildCoverStore;
 import org.example.launcher.i18n.Lang;
 import org.example.launcher.presentation.ui.BuildCardView;
-import org.example.launcher.presentation.ui.BuildCoverArt;
 import org.example.launcher.presentation.ui.FeaturedBuildCard;
 import org.example.launcher.presentation.ui.Icons;
+import org.example.launcher.presentation.ui.LoaderArt;
 import org.example.launcher.presentation.ui.NewsWidget;
 import org.example.launcher.presentation.ui.UiImages;
 import org.example.launcher.domain.model.VersionType;
@@ -168,15 +171,6 @@ public class MainView {
 
     private static final Logger LOG = Logger.getLogger(MainView.class.getName());
 
-    /** Явные пейзажи, которые можно выбрать вручную для обложки. */
-    private static final Set<String> PHOTO_COVERS = Set.of(
-            "castle", "vanilla", "hardcore", "skyblock", "forest",
-            "sunset", "cherry", "night", "autumn", "mountain",
-            "hero", "update");
-
-    /** Файл-маркер выбранной обложки в каталоге сборки. */
-    private static final String COVER_MARKER = "launcher-cover.txt";
-
     private final VersionService versionService;
     private final JavaFinder javaFinder;
     private final JavaEnvironmentManager javaEnvironmentManager;
@@ -186,6 +180,7 @@ public class MainView {
     private final SkinService skinService;
     private final ModLoaderRegistry modLoaderRegistry;
     private final FileSystemBuildRepository buildRepository;
+    private final BuildCoverStore coverStore;
     private final CreateBuildUseCase createBuildUseCase;
     private final AccountManager accountManager;
     private final BuildLaunchManager buildLaunchManager;
@@ -381,6 +376,8 @@ public class MainView {
         this.skinService = context.skinService();
         this.modLoaderRegistry = context.modLoaderRegistry();
         this.buildRepository = context.buildRepository();
+        this.coverStore = new BuildCoverStore(
+                buildRepository::resolveGameDir);
         this.createBuildUseCase = context.createBuildUseCase();
         this.accountManager = context.accountManager();
         this.buildLaunchManager = context.buildLaunchManager();
@@ -1101,11 +1098,11 @@ public class MainView {
                         Lang.tr("home.news.new.title"),
                         Lang.tr("home.news.new.text"),
                         Lang.tr("home.news.new.date")),
-                new NewsWidget.NewsItem("/images/covers/cherry-hd.jpg",
+                new NewsWidget.NewsItem("/images/covers/library/sakura-summit.jpg",
                         Lang.tr("home.news.one.title"),
                         Lang.tr("home.news.one.text"),
                         Lang.tr("home.news.one.date")),
-                new NewsWidget.NewsItem("/images/covers/night-hd.jpg",
+                new NewsWidget.NewsItem("/images/covers/library/aurora-night.jpg",
                         Lang.tr("home.news.two.title"),
                         Lang.tr("home.news.two.text"),
                         Lang.tr("home.news.two.date")));
@@ -1249,11 +1246,13 @@ public class MainView {
                 boolean launching = featured.id().equals(launchingProfileId);
                 boolean latest = !sorted.isEmpty()
                         && featured.id().equals(sorted.get(0).id());
+                ModLoaderType featuredLoader = featured.isVanilla()
+                        ? ModLoaderType.VANILLA : featured.loaderType();
                 homeLastBuildSlot.getChildren().add(new FeaturedBuildCard(
                         featured.name(),
                         homeInfo(featured),
                         Lang.tr(latest ? "home.latest" : "home.selected"),
-                        homeCover(featured),
+                        featuredLoader,
                         launching,
                         () -> {
                             selectInstance(featured.id());
@@ -1340,14 +1339,14 @@ public class MainView {
 
     /** Карточка галереи «Мои сборки» с реальными действиями. */
     private BuildCardView buildHomeCard(ModdedProfile profile, boolean selected) {
+        ModLoaderType loader = profile.isVanilla()
+                ? ModLoaderType.VANILLA : profile.loaderType();
         return new BuildCardView(
                 profile.id(),
                 profile.name(),
                 buildCardInfo(profile),
-                profile.isVanilla()
-                        ? "Vanilla" : profile.loaderType().displayName(),
-                profile.minecraftVersion(),
-                homeCover(profile),
+                loader,
+                coverImage(profile),
                 selected,
                 favoriteInstanceIds.contains(profile.id()),
                 () -> {
@@ -1377,12 +1376,13 @@ public class MainView {
         return mods > 0 ? base + " \u2022 " + modsText(mods) : base;
     }
 
-    /** Строка карточки галереи: версия и моды (загрузчик — в метке). */
+    /** Строка карточки галереи: загрузчик, версия Minecraft и число модов. */
     private String buildCardInfo(ModdedProfile profile) {
         int mods = modsCount(profile);
-        String version = profile.minecraftVersion();
-        return mods > 0
-                ? version + " \u2022 " + modsText(mods) : version;
+        String loader = profile.isVanilla()
+                ? "Vanilla" : profile.loaderType().displayName();
+        String base = loader + " " + profile.minecraftVersion();
+        return mods >= 0 ? base + " \u2022 " + modsText(mods) : base;
     }
 
     /** Правильная форма «1 мод / 2 мода / 5 модов». */
@@ -1397,24 +1397,26 @@ public class MainView {
     }
 
     /**
-     * Обложка сборки на главной: своя сохранённая картинка/иконка либо
-     * явно выбранный пейзаж. {@code null} — карточка рисует сгенерированный
-     * арт с названием сборки.
+     * Обложка сборки: одна и та же для главной («Мои сборки»), страницы
+     * «Сборки» и выбранной сборки. Своя картинка имеет приоритет над
+     * библиотечным пейзажем; {@code null} — только если обложка ещё не
+     * назначена или файл недоступен.
      */
-    private Image homeCover(ModdedProfile profile) {
-        String mode = readCoverMode(profile);
-        if (mode.startsWith("photo:")) {
-            return coverByName(mode.substring("photo:".length()));
-        }
-        if ("plain".equals(mode) || "theme".equals(mode)) {
-            return null;
-        }
-        Path custom = customInstanceIcon(profile);
-        if (custom != null) {
-            Image image = loadImage(custom.toUri().toString());
-            if (image != null && !image.isError()) {
-                return image;
+    private Image coverImage(ModdedProfile profile) {
+        String mode = coverStore.coverMarker(profile);
+        if (BuildCoverStore.CUSTOM.equals(mode)) {
+            Path custom = coverStore.customIcon(profile).orElse(null);
+            if (custom != null) {
+                Image image = loadImage(custom.toUri().toString());
+                if (image != null && !image.isError()) {
+                    return image;
+                }
             }
+        }
+        String libraryId = BuildCoverCatalog.libraryId(mode);
+        if (libraryId != null) {
+            return UiImages.resource(
+                    BuildCoverCatalog.resourcePath(libraryId));
         }
         return null;
     }
@@ -2301,10 +2303,8 @@ public class MainView {
         if (loader == null) {
             icon = Icons.of("builds", 15, Color.web("#A4ABB3"));
         } else {
-            ImageView loaderIcon = loaderImage(loader);
+            ImageView loaderIcon = LoaderArt.logo(loader, 17);
             if (loaderIcon != null) {
-                loaderIcon.setFitWidth(15);
-                loaderIcon.setFitHeight(15);
                 icon = loaderIcon;
             } else {
                 icon = Icons.of("cube", 15, Color.web("#A4ABB3"));
@@ -3236,57 +3236,37 @@ public class MainView {
     }
 
     /**
-     * Обложка карточки (16:9): своя картинка/иконка или явно выбранный
-     * пейзаж, иначе сгенерированный арт с названием сборки. В правом
-     * верхнем углу — два иконочных действия, видимые при наведении:
-     * открыть папку игры и меню настроек профиля.
+     * Карточка на странице «Сборки»: та же обложка, что и на главной
+     * («Мои сборки»), плашка загрузчика слева сверху и действия справа.
      */
     private javafx.scene.Node buildInstanceBanner(ModdedProfile profile) {
         StackPane banner = new StackPane();
         banner.setPrefHeight(140);
         banner.getStyleClass().add("instance-banner");
 
-        // Обложка: явный пейзаж, своя иконка сборки или сгенерированный
-        // арт с названием сборки (без случайных картинок).
-        String coverMode = readCoverMode(profile);
-        Image image = null;
-        if (coverMode.startsWith("photo:")) {
-            image = coverByName(coverMode.substring("photo:".length()));
-        } else if (!"plain".equals(coverMode)
-                && !"theme".equals(coverMode)) {
-            Path custom = customInstanceIcon(profile);
-            if (custom != null) {
-                image = loadImage(custom.toUri().toString());
-            }
-        }
+        // Обложка с сохранением пропорций и кадрированием «cover»:
+        // библиотечный пейзаж или своя картинка сборки.
+        Image image = coverImage(profile);
+        Region cover = new Region();
+        cover.setMinSize(0, 0);
+        cover.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
+        cover.prefWidthProperty().bind(banner.widthProperty());
+        cover.prefHeightProperty().bind(banner.heightProperty());
         if (image != null && !image.isError()) {
-            // Фон с сохранением пропорций и кадрированием «cover»:
-            // без растягивания, полос и низкокачественных миниатюр.
-            Region cover = new Region();
-            cover.setMinSize(0, 0);
-            cover.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
-            cover.prefWidthProperty().bind(banner.widthProperty());
-            cover.prefHeightProperty().bind(banner.heightProperty());
             UiImages.cover(cover, image);
-            banner.getChildren().add(cover);
         } else {
-            String variant = "plain".equals(coverMode) ? "plain"
-                    : "theme".equals(coverMode) ? "theme" : "auto";
-            banner.getChildren().add(BuildCoverArt.banner(
-                    profile.name(),
-                    profile.minecraftVersion(),
-                    profile.isVanilla()
-                            ? "Vanilla" : profile.loaderType().displayName(),
-                    profile.id(), variant, 0));
+            cover.getStyleClass().add("build-cover-empty");
         }
+        banner.getChildren().add(cover);
 
-        // Компактная полупрозрачная метка загрузчика
-        Label loaderTag = new Label(profile.isVanilla()
-                ? "Vanilla" : profile.loaderType().displayName());
-        loaderTag.getStyleClass().add("instance-loader-tag");
-        StackPane.setAlignment(loaderTag, Pos.TOP_LEFT);
-        StackPane.setMargin(loaderTag, new Insets(8));
-        banner.getChildren().add(loaderTag);
+        // Тёмная плашка с настоящим логотипом загрузчика
+        ModLoaderType loader = profile.isVanilla()
+                ? ModLoaderType.VANILLA : profile.loaderType();
+        StackPane loaderBadge = LoaderArt.badge(loader, 34, 22);
+        loaderBadge.getStyleClass().add("instance-loader-badge");
+        StackPane.setAlignment(loaderBadge, Pos.TOP_LEFT);
+        StackPane.setMargin(loaderBadge, new Insets(8));
+        banner.getChildren().add(loaderBadge);
 
         // Быстрые действия в углу обложки: папка игры + настройки
         if (bulkMode) {
@@ -3337,75 +3317,24 @@ public class MainView {
         return banner;
     }
 
-    /** Путь к пользовательской иконке инстанса, если она есть. */
-    private Path customInstanceIcon(ModdedProfile profile) {
-        try {
-            Path dir = buildRepository.resolveGameDir(profile);
-            // Приоритет: своя иконка игрока → картинка из сборки → загрузчик
-            for (String name : List.of(
-                    "launcher-icon.png", "launcher-icon.jpg",
-                    "launcher-icon.jpeg",
-                    "icon.png", "icon.jpg", "icon.jpeg",
-                    "pack.png", "resources/icon.png")) {
-                Path candidate = dir.resolve(name);
-                if (Files.isRegularFile(candidate)) {
-                    return candidate;
-                }
-            }
-        } catch (Exception ignored) {
-            // недоступный каталог — считаем иконки нет
-        }
-        return null;
-    }
-
-    /** Картинка явно выбранного пейзажа; {@code null}, если имени нет. */
-    private Image coverByName(String name) {
-        if (name == null || !PHOTO_COVERS.contains(name)) {
-            return null;
-        }
-        return UiImages.resource("/images/covers/" + name + "-hd.jpg");
-    }
-
-    /** Читает выбранный режим обложки; по умолчанию {@code auto}. */
-    private String readCoverMode(ModdedProfile profile) {
-        try {
-            Path marker = buildRepository.resolveGameDir(profile)
-                    .resolve(COVER_MARKER);
-            if (Files.isRegularFile(marker)) {
-                String value = Files.readString(marker).trim();
-                if (!value.isEmpty()) {
-                    return value;
-                }
-            }
-        } catch (Exception ignored) {
-            // недоступный каталог — обложка по умолчанию
-        }
-        return "auto";
-    }
-
-    /** Сохраняет выбранный режим обложки в каталог сборки. */
-    private void writeCoverMode(ModdedProfile profile, String mode)
-            throws IOException {
-        Path marker = buildRepository.resolveGameDir(profile)
-                .resolve(COVER_MARKER);
-        Files.createDirectories(marker.getParent());
-        Files.writeString(marker, mode);
-    }
-
-    /** Диалог выбора обложки: пейзажи, простой текст или тема версии. */
+    /** Диалог выбора обложки: 30 пейзажей библиотеки или своя картинка. */
     private void chooseCover(ModdedProfile profile) {
         Stage owner = (Stage) root.getScene().getWindow();
         String picked = CoverPickerDialog.show(owner, profile,
-                readCoverMode(profile));
+                coverStore.coverMarker(profile));
         if (picked == null) {
             return;
         }
-        if ("custom".equals(picked)) {
+        if (BuildCoverStore.CUSTOM.equals(picked)) {
             changeInstanceIcon(profile);
             return;
         }
+        String coverId = BuildCoverCatalog.libraryId(picked);
+        if (coverId == null) {
+            return;
+        }
         try {
-            writeCoverMode(profile, picked);
+            coverStore.selectLibrary(profile, coverId);
             statusLabel.setText(Lang.tr("instance.cover.saved", profile.name()));
             refreshInstanceCards();
             refreshHomeView();
@@ -3436,7 +3365,7 @@ public class MainView {
             Files.createDirectories(target.getParent());
             Files.copy(file.toPath(), target,
                     java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-            writeCoverMode(profile, "custom");
+            coverStore.selectCustom(profile);
             statusLabel.setText(Lang.tr("instance.icon.done", profile.name()));
             refreshInstanceCards();
             refreshHomeView();
@@ -3444,31 +3373,6 @@ public class MainView {
             statusLabel.setText(
                     Lang.tr("instance.icon.failed", e.getMessage()));
         }
-    }
-
-    /**
-     * Официальная иконка загрузчика (PNG из ресурсов, источник —
-     * Prism Launcher) для баннера карточки; null, если ресурса нет.
-     */
-    private static ImageView loaderImage(ModLoaderType type) {
-        String name = switch (type) {
-            case VANILLA -> "vanilla";
-            case FABRIC -> "fabric";
-            case FORGE -> "forge";
-            case NEOFORGE -> "neoforge";
-            case QUILT -> "quilt";
-            case MODRINTH -> "modrinth";
-        };
-        var url = MainView.class.getResource(
-                "/icons/loader/" + name + ".png");
-        if (url == null) {
-            return null;
-        }
-        ImageView view = new ImageView(new Image(url.toExternalForm()));
-        view.setFitWidth(64);
-        view.setFitHeight(64);
-        view.setPreserveRatio(true);
-        return view;
     }
 
     /**
@@ -3520,21 +3424,6 @@ public class MainView {
             case NEOFORGE -> "accent-neoforge";
             case QUILT -> "accent-quilt";
             case MODRINTH -> "accent-modrinth";
-        };
-    }
-
-    /**
-     * Буквы иконок: первая буква, две там, где коллизия
-     * (у Fabric/Forge общая «F»).
-     */
-    private static String iconText(ModLoaderType type) {
-        return switch (type) {
-            case VANILLA -> "V";
-            case FABRIC -> "Fb";
-            case FORGE -> "Fo";
-            case NEOFORGE -> "N";
-            case QUILT -> "Q";
-            case MODRINTH -> "Md";
         };
     }
 
@@ -5003,31 +4892,12 @@ public class MainView {
             new java.util.concurrent.ConcurrentHashMap<>();
 
     /**
-     * Обложка сборки. Если источник отдал ссылку на icon.png
-     * ({@code BuildSummary#iconUrl}) — рисуем её поверх градиента,
-     * по центру-кропу; ссылка читается в фоне. Пока картинка грузится
-     * или если её нет/не удалось скачать — на градиенте (оттенок
-     * выводится из id сборки, у каждой свой) написано название сборки.
+     * Обложка серверной сборки: детерминированный библиотечный пейзаж по
+     * id сборки (каждая сборка стабильно получает свой), опционально
+     * поверх него — картинка из источника ({@code BuildSummary#iconUrl})
+     * и бейдж версии. Без градиентных заглушек и крупного текста.
      */
     private StackPane buildBuildCover(BuildSummary summary, boolean large) {
-        int hash = Math.abs(summary.id().hashCode());
-        // Гамма 130..219 — изумрудно-бирюзово-синий фирменный диапазон
-        double hue = 130 + (hash % 90);
-        double sat = 0.32 + (hash % 4) * 0.07;
-        javafx.scene.paint.Color top =
-                javafx.scene.paint.Color.hsb(hue, sat, 0.32);
-        javafx.scene.paint.Color bottom =
-                javafx.scene.paint.Color.hsb(hue, sat + 0.08, 0.11);
-        String gradient = String.format(java.util.Locale.ROOT,
-                "-fx-background-color: linear-gradient(to bottom right, "
-                        + "#%02X%02X%02X 0%%, #%02X%02X%02X 100%%);",
-                (int) (top.getRed() * 255),
-                (int) (top.getGreen() * 255),
-                (int) (top.getBlue() * 255),
-                (int) (bottom.getRed() * 255),
-                (int) (bottom.getGreen() * 255),
-                (int) (bottom.getBlue() * 255));
-
         double height = large ? 170 : 136;
         double width = (large ? 520 : 288) - 2; // минус граница карточки
 
@@ -5036,52 +4906,35 @@ public class MainView {
         cover.setPrefHeight(height);
         cover.setMinHeight(height);
         cover.setMaxHeight(height);
-        cover.setStyle(gradient);
         clipTopRounded(cover, 13);
 
-        // Название на обложке: по центру; размер шрифта подбирается
-        // по фактической ширине текста — название всегда заполняет
-        // обложку крупными буквами (до разумного максимума), для
-        // очень длинных имён шрифт плавно ужимается и текст
-        // переносится на вторую строку
-        Label nameOnCover = new Label(summary.displayName());
-        nameOnCover.getStyleClass().add("pack-cover-name");
-        nameOnCover.setAlignment(Pos.CENTER);
-        nameOnCover.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);
-        nameOnCover.setWrapText(true);
-        nameOnCover.maxWidthProperty().bind(
-                cover.widthProperty().subtract(20));
-        StackPane.setAlignment(nameOnCover, Pos.CENTER);
-        double maxFont = large ? 44 : 32;
-        Runnable fitCoverFont = () -> {
-            double available = cover.getWidth() - 20;
-            if (available <= 0) {
-                return;
-            }
-            String text = summary.displayName();
-            javafx.scene.text.Font probe = javafx.scene.text.Font.font(
-                    nameOnCover.getFont().getFamily(),
-                    javafx.scene.text.FontWeight.EXTRA_BOLD, maxFont);
-            double measured = measureTextWidth(text, probe);
-            double size = measured <= available
-                    ? maxFont
-                    : Math.max(13, maxFont * available / measured);
-            nameOnCover.setFont(javafx.scene.text.Font.font(
-                    probe.getFamily(),
-                    javafx.scene.text.FontWeight.EXTRA_BOLD, size));
-        };
-        cover.widthProperty().addListener((obs, was, now) -> fitCoverFont.run());
-        fitCoverFont.run();
+        // Библиотечный пейзаж по версии/тематике, стабильно закреплённый за сборкой
+        String coverId = BuildCoverSelector.stableId(
+                summary.id(), summary.displayName(), summary.loaderType(),
+                summary.minecraftVersion(),
+                summary.loaderType() == ModLoaderType.VANILLA);
+        Image base = UiImages.resource(BuildCoverCatalog.resourcePath(coverId));
+        Region baseRegion = new Region();
+        baseRegion.setMinSize(0, 0);
+        baseRegion.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
+        baseRegion.prefWidthProperty().bind(cover.widthProperty());
+        baseRegion.prefHeightProperty().bind(cover.heightProperty());
+        if (base != null && !base.isError()) {
+            UiImages.cover(baseRegion, base);
+        } else {
+            baseRegion.getStyleClass().add("build-cover-empty");
+        }
+        baseRegion.setMouseTransparent(true);
+        cover.getChildren().add(baseRegion);
 
         Label versionBadge = new Label(
                 "v" + shortVersion(summary.version()));
         versionBadge.getStyleClass().add("pack-version-badge");
         StackPane.setAlignment(versionBadge, Pos.TOP_RIGHT);
         StackPane.setMargin(versionBadge, new Insets(8));
+        cover.getChildren().add(versionBadge);
 
-        cover.getChildren().addAll(nameOnCover, versionBadge);
-
-        // Реальная обложка из источника: грузится в фоне поверх названия
+        // Реальная обложка из источника: грузится в фоне поверх пейзажа
         String iconUrl = summary.iconUrl();
         if (iconUrl != null && !iconUrl.isBlank()) {
             Image image = COVER_ICONS.computeIfAbsent(iconUrl,
@@ -5111,7 +4964,7 @@ public class MainView {
                             ? ih : iw / targetRatio;
                     view.setViewport(new javafx.geometry.Rectangle2D(
                             (iw - vw) / 2, (ih - vh) / 2, vw, vh));
-                    nameOnCover.setVisible(false);
+                    view.setVisible(true);
                 };
                 image.progressProperty().addListener((obs, was, progress) -> {
                     if (progress.doubleValue() >= 1.0) {
@@ -5128,14 +4981,6 @@ public class MainView {
             }
         }
         return cover;
-    }
-
-    /** Ширина строки в заданном шрифте (для подбора размера текста). */
-    private static double measureTextWidth(String text,
-            javafx.scene.text.Font font) {
-        javafx.scene.text.Text measure = new javafx.scene.text.Text(text);
-        measure.setFont(font);
-        return measure.getLayoutBounds().getWidth();
     }
 
     /**
@@ -6082,6 +5927,9 @@ public class MainView {
             } else if (selectedInstance() == null) {
                 selectedInstanceId = null;
             }
+            // Один раз назначаем обложки новым и старым сборкам без
+            // валидного маркера; дальше они читаются из launcher-cover.txt.
+            coverStore.ensureAll(sortedHomeProfiles());
             loaded = true;
         } catch (IOException e) {
             instancesLoadError = e.getMessage() == null

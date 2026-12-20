@@ -21,24 +21,18 @@ import javafx.stage.Modality;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
 
+import org.example.launcher.application.cover.BuildCoverCatalog;
 import org.example.launcher.domain.model.ModdedProfile;
 import org.example.launcher.i18n.Lang;
-import org.example.launcher.presentation.ui.BuildCoverArt;
 import org.example.launcher.presentation.ui.Icons;
 import org.example.launcher.presentation.ui.UiImages;
 
 /**
- * Диалог выбора обложки сборки. Возвращает строковый режим для
- * {@code launcher-cover.txt}: {@code auto}, {@code plain}, {@code theme},
- * {@code photo:<имя>} или {@code custom} (выбор своего файла).
+ * Диалог выбора обложки сборки из библиотеки Minecraft-пейзажей.
+ * Возвращает маркер {@code library:<id>} или {@code custom} для выбора
+ * собственного изображения; {@code null} — отмена.
  */
 public final class CoverPickerDialog extends Stage {
-
-    /** Должен совпадать с пулом обложек MainView. */
-    private static final String[] PHOTOS = {
-            "castle", "vanilla", "hardcore", "skyblock", "forest",
-            "sunset", "cherry", "night", "autumn", "mountain",
-            "hero", "update"};
 
     private static final double TILE_W = 152;
     private static final double TILE_H = 86;
@@ -60,30 +54,20 @@ public final class CoverPickerDialog extends Stage {
         headerText.setWrapText(true);
         VBox header = new VBox(6, headerTitle, headerText);
 
-        Label styleTitle = sectionTitle(Lang.tr("cover.section.style"));
-        FlowPane styleTiles = new FlowPane(10, 10,
-                optionTile("auto", Lang.tr("cover.auto"), autoPreview(profile),
-                        current),
-                optionTile("plain", Lang.tr("cover.plain"),
-                        plainPreview(profile), current),
-                optionTile("theme", Lang.tr("cover.theme"),
-                        themePreview(profile), current));
-
-        Label photoTitle = sectionTitle(Lang.tr("cover.section.photos"));
-        FlowPane photoTiles = new FlowPane(10, 10);
-        for (String photo : PHOTOS) {
-            photoTiles.getChildren().add(photoTile(profile, photo, current));
+        Label libraryTitle = sectionTitle(Lang.tr("cover.section.library"));
+        FlowPane libraryTiles = new FlowPane(10, 10);
+        for (BuildCoverCatalog.Cover cover : BuildCoverCatalog.covers()) {
+            libraryTiles.getChildren().add(coverTile(cover, current));
         }
 
-        VBox body = new VBox(16, header, styleTitle, styleTiles,
-                photoTitle, photoTiles);
+        VBox body = new VBox(14, header, libraryTitle, libraryTiles);
         body.setPadding(new Insets(0, 4, 8, 0));
 
         ScrollPane scroll = new ScrollPane(body);
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         scroll.setPrefViewportHeight(520);
-        scroll.setPrefViewportWidth(690);
+        scroll.setPrefViewportWidth(700);
         scroll.getStyleClass().add("settings-scroll");
 
         Button own = new Button(Lang.tr("cover.own"));
@@ -108,7 +92,7 @@ public final class CoverPickerDialog extends Stage {
         VBox root = new VBox(12, scroll, footer);
         root.getStyleClass().add("window-dark");
         root.setPadding(new Insets(18));
-        root.setPrefWidth(720);
+        root.setPrefWidth(750);
 
         Scene scene = new Scene(root);
         ThemeManager.apply(scene);
@@ -116,7 +100,7 @@ public final class CoverPickerDialog extends Stage {
         AppIcon.apply(this);
     }
 
-    /** Возвращает выбранный режим или {@code null} при отмене. */
+    /** Возвращает выбранный маркер обложки или {@code null} при отмене. */
     public static String show(Stage owner, ModdedProfile profile,
                               String current) {
         CoverPickerDialog dialog = new CoverPickerDialog(owner, profile,
@@ -131,23 +115,16 @@ public final class CoverPickerDialog extends Stage {
         return label;
     }
 
-    private Node optionTile(String value, String label, Node preview,
-                            String current) {
-        VBox tile = tile(label, preview, value.equals(current));
+    private Node coverTile(BuildCoverCatalog.Cover cover, String current) {
+        String marker = BuildCoverCatalog.markerForId(cover.id());
+        Image image = UiImages.resource(cover.resourcePath());
+        Node preview = image != null && !image.isError()
+                ? imageView(image)
+                : defaultPreview();
+        VBox tile = tile(Lang.tr(cover.labelKey()), preview,
+                marker.equals(current));
         tile.setOnMouseClicked(e -> {
-            result = value;
-            close();
-        });
-        return tile;
-    }
-
-    private Node photoTile(ModdedProfile profile, String photo, String current) {
-        Image image = photoImage(photo);
-        Node preview = image != null ? imageView(image) : autoPreview(profile);
-        VBox tile = tile(photoLabel(photo), preview,
-                ("photo:" + photo).equals(current));
-        tile.setOnMouseClicked(e -> {
-            result = "photo:" + photo;
+            result = marker;
             close();
         });
         return tile;
@@ -156,6 +133,7 @@ public final class CoverPickerDialog extends Stage {
     private VBox tile(String label, Node preview, boolean selected) {
         Label caption = new Label(label);
         caption.getStyleClass().add("cover-tile-label");
+        caption.setMaxWidth(TILE_W);
         VBox tile = new VBox(6, preview, caption);
         tile.setAlignment(Pos.TOP_CENTER);
         tile.getStyleClass().add("cover-tile");
@@ -163,10 +141,6 @@ public final class CoverPickerDialog extends Stage {
             tile.getStyleClass().add("cover-tile-selected");
         }
         return tile;
-    }
-
-    private static String photoLabel(String photo) {
-        return Lang.tr("cover.photo." + photo);
     }
 
     private static Node imageView(Image image) {
@@ -184,53 +158,12 @@ public final class CoverPickerDialog extends Stage {
         return wrap;
     }
 
-    private static String profileName(ModdedProfile profile) {
-        return profile == null ? "Build" : profile.name();
-    }
-
-    private static String profileVersion(ModdedProfile profile) {
-        return profile == null || profile.minecraftVersion() == null
-                ? "" : profile.minecraftVersion();
-    }
-
-    private static String profileLoader(ModdedProfile profile) {
-        if (profile == null) return "";
-        return profile.isVanilla()
-                ? "Vanilla" : profile.loaderType().displayName();
-    }
-
-    private static String profileSeed(ModdedProfile profile) {
-        return profile == null ? "build" : profile.id();
-    }
-
-    private static Node autoPreview(ModdedProfile profile) {
-        return BuildCoverArt.preview(
-                profileName(profile),
-                profileVersion(profile),
-                profileLoader(profile),
-                profileSeed(profile),
-                "auto", TILE_W, TILE_H);
-    }
-
-    private static Node themePreview(ModdedProfile profile) {
-        return BuildCoverArt.preview(
-                profileName(profile),
-                profileVersion(profile),
-                profileLoader(profile),
-                profileSeed(profile),
-                "theme", TILE_W, TILE_H);
-    }
-
-    private static Node plainPreview(ModdedProfile profile) {
-        return BuildCoverArt.preview(
-                profileName(profile),
-                profileVersion(profile),
-                profileLoader(profile),
-                profileSeed(profile),
-                "plain", TILE_W, TILE_H);
-    }
-
-    private static Image photoImage(String name) {
-        return UiImages.resource("/images/covers/" + name + "-hd.jpg");
+    private static Node defaultPreview() {
+        StackPane wrap = new StackPane();
+        wrap.getStyleClass().add("cover-tile-preview");
+        wrap.setMinSize(TILE_W, TILE_H);
+        wrap.setPrefSize(TILE_W, TILE_H);
+        wrap.setMaxSize(TILE_W, TILE_H);
+        return wrap;
     }
 }

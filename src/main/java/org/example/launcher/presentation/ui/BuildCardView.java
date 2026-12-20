@@ -17,16 +17,18 @@ import javafx.scene.paint.Color;
 import javafx.scene.shape.Rectangle;
 import javafx.util.Duration;
 
+import org.example.launcher.domain.model.ModLoaderType;
 import org.example.launcher.i18n.Lang;
 
 /**
- * Карточка сборки в галерее «Мои сборки»: обложка, название, версия,
- * загрузчик, количество модов, звезда и круглая кнопка запуска.
+ * Карточка сборки в галерее «Мои сборки»: полноразмерная обложка,
+ * плашка загрузчика, название, версия, число модов, звезда и круглая
+ * кнопка запуска.
  */
 public final class BuildCardView extends StackPane {
 
-    public BuildCardView(String id, String name, String info, String loader,
-                         String version, Image cover, boolean selected,
+    public BuildCardView(String id, String name, String info,
+                         ModLoaderType loader, Image cover, boolean selected,
                          boolean favorite,
                          Runnable onSelect, Runnable onPlay, Runnable onFavorite,
                          Runnable onOpenFolder) {
@@ -39,7 +41,7 @@ public final class BuildCardView extends StackPane {
             getStyleClass().add("build-card-selected");
         }
 
-        getChildren().add(coverNode(id, name, version, loader, cover));
+        getChildren().add(coverNode(id, cover));
 
         Region shade = new Region();
         shade.getStyleClass().add("build-shade");
@@ -58,8 +60,7 @@ public final class BuildCardView extends StackPane {
             getChildren().add(tint);
         }
 
-        Label loaderBadge = new Label(loader);
-        loaderBadge.getStyleClass().add("build-loader-badge");
+        Node loaderBadge = LoaderArt.badge(loader, 36, 23);
         loaderBadge.setMouseTransparent(true);
 
         Button star = new Button();
@@ -79,7 +80,7 @@ public final class BuildCardView extends StackPane {
         HBox.setHgrow(topSpacer, Priority.ALWAYS);
         HBox top = new HBox(8, loaderBadge, topSpacer, star);
         top.setAlignment(Pos.CENTER_LEFT);
-        top.setPadding(new Insets(14, 14, 0, 16));
+        top.setPadding(new Insets(12, 12, 0, 12));
         top.setMouseTransparent(false);
 
         Label nameLabel = new Label(name);
@@ -113,7 +114,7 @@ public final class BuildCardView extends StackPane {
 
         HBox bottom = new HBox(12, text, play);
         bottom.setAlignment(Pos.BOTTOM_LEFT);
-        bottom.setPadding(new Insets(0, 14, 14, 16));
+        bottom.setPadding(new Insets(0, 14, 14, 14));
 
         VBox content = new VBox(top, bottom);
         VBox.setVgrow(bottom, Priority.ALWAYS);
@@ -131,29 +132,27 @@ public final class BuildCardView extends StackPane {
     }
 
     /**
-     * Обложка карточки: настоящая картинка/иконка сборки, если она задана,
-     * иначе сгенерированный арт с названием сборки, версией и загрузчиком.
+     * Полноразмерная обложка карточки: библиотечный пейзаж или своя
+     * картинка сборки. Без картинки остаётся только тёмная подложка —
+     * никаких букв, градиентов и сгенерированных заглушек.
      */
-    private Node coverNode(String id, String name, String version,
-                           String loader, Image cover) {
+    private Node coverNode(String id, Image cover) {
+        Region region = new Region();
         if (cover != null && !cover.isError()) {
-            Region region = new Region();
             UiImages.cover(region, cover);
-            // Скругляем только саму обложку: рамка карточки
-            // (в т.ч. зелёная у выбранной) остаётся целой.
-            Rectangle clip = new Rectangle();
-            clip.setArcWidth(30);
-            clip.setArcHeight(30);
-            clip.widthProperty().bind(region.widthProperty());
-            clip.heightProperty().bind(region.heightProperty());
-            region.setClip(clip);
-            region.setMouseTransparent(true);
-            return region;
+        } else {
+            region.getStyleClass().add("build-cover-empty");
         }
-        Node art = BuildCoverArt.card(name, version, loader, id,
-                "auto", 16);
-        art.setMouseTransparent(true);
-        return art;
+        // Скругляем только саму обложку: рамка карточки
+        // (в т.ч. зелёная у выбранной) остаётся целой.
+        Rectangle clip = new Rectangle();
+        clip.setArcWidth(30);
+        clip.setArcHeight(30);
+        clip.widthProperty().bind(region.widthProperty());
+        clip.heightProperty().bind(region.heightProperty());
+        region.setClip(clip);
+        region.setMouseTransparent(true);
+        return region;
     }
 
     private void animatePlay(Button play, double target) {

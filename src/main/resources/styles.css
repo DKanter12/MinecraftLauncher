@@ -427,17 +427,26 @@
     -fx-background-color: transparent;
 }
 
-/* Компактная метка загрузчика поверх обложки */
-.instance-loader-tag {
-    -fx-background-color: rgba(9, 12, 15, 0.64);
-    -fx-text-fill: #F2F4F5;
-    -fx-font-size: 10.5px;
-    -fx-font-weight: bold;
-    -fx-padding: 3 8 3 8;
-    -fx-background-radius: 6;
+/* Тёмная скруглённая подложка логотипа загрузчика */
+.loader-badge {
+    -fx-background-color: rgba(8, 10, 12, 0.68);
+    -fx-background-radius: 8;
     -fx-border-color: rgba(255, 255, 255, 0.12);
-    -fx-border-radius: 6;
+    -fx-border-radius: 8;
     -fx-border-width: 1;
+    -fx-alignment: center;
+    -fx-padding: 0;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.35), 5, 0.15, 0, 1);
+}
+
+.loader-badge-text {
+    -fx-text-fill: #F2F4F5;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+}
+
+.instance-loader-badge {
+    -fx-background-color: rgba(8, 10, 12, 0.72);
 }
 
 /* ============================ Cover picker ============================ */
@@ -1764,18 +1773,9 @@
 }
 
 .pack-cover {
+    -fx-background-color: #14181C;
     -fx-background-radius: 13 13 0 0;
     -fx-alignment: center;
-}
-
-/* Название сборки на обложке (когда нет icon.png) */
-.pack-cover-name {
-    -fx-text-fill: #F2F4F5;
-    -fx-font-size: 15px;
-    -fx-font-weight: 800;
-    -fx-alignment: center;
-    -fx-text-alignment: center;
-    -fx-effect: dropshadow(three-pass-box, rgba(0, 0, 0, 0.55), 6, 0, 0, 2);
 }
 
 .pack-version-badge {
@@ -3506,10 +3506,11 @@
 }
 
 .featured-art {
-    -fx-background-color: rgba(255, 255, 255, 0.05);
+    -fx-background-color: rgba(8, 10, 12, 0.72);
     -fx-background-radius: 14;
-    -fx-border-color: rgba(255, 255, 255, 0.09);
+    -fx-border-color: rgba(255, 255, 255, 0.10);
     -fx-border-radius: 14;
+    -fx-border-width: 1;
 }
 
 .featured-name {
@@ -3634,29 +3635,9 @@
     -fx-effect: dropshadow(gaussian, rgba(53, 209, 123, 0.16), 16, 0.15, 0, 4);
 }
 
-/* Сгенерированная обложка с названием сборки */
-.build-cover-art {
-    -fx-background-color: #1B1E22;
-}
-
-.build-cover-title {
-    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.50), 8, 0.2, 0, 1);
-}
-
-.build-cover-meta {
-    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.45), 5, 0.15, 0, 1);
-}
-
-.build-cover-monogram {
-    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.25), 10, 0.1, 0, 2);
-}
-
-.build-cover-avatar {
-    -fx-background-color: #1B1E22;
-}
-
-.build-cover-avatar-text {
-    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.45), 6, 0.15, 0, 1);
+/* Тёмная подложка, пока обложка недоступна (без текста и градиентов) */
+.build-cover-empty {
+    -fx-background-color: #14181C;
 }
 
 .build-top-shade {
@@ -3680,18 +3661,6 @@
     -fx-background-color: linear-gradient(to top right,
         rgba(53, 209, 123, 0.10) 0%,
         rgba(53, 209, 123, 0.015) 55%);
-}
-
-.build-loader-badge {
-    -fx-background-color: rgba(8, 10, 12, 0.58);
-    -fx-border-color: rgba(255, 255, 255, 0.10);
-    -fx-border-radius: 5;
-    -fx-border-width: 1;
-    -fx-text-fill: #E3E7EA;
-    -fx-background-radius: 5;
-    -fx-padding: 2 7 2 7;
-    -fx-font-size: 9.5px;
-    -fx-font-weight: bold;
 }
 
 .build-name {

@@ -8,7 +8,6 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
 import javafx.scene.control.Tooltip;
-import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -18,16 +17,17 @@ import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.util.Duration;
 
+import org.example.launcher.domain.model.ModLoaderType;
 import org.example.launcher.i18n.Lang;
 
 /**
- * Большая карточка выбранной сборки: иконка, название, метка «Последняя»,
- * информация о загрузчике и кнопки «Играть» / настройки.
+ * Большая карточка выбранной сборки: логотип загрузчика, название,
+ * метка «Последняя», информация о загрузчике и кнопки «Играть» / настройки.
  */
 public final class FeaturedBuildCard extends StackPane {
 
     public FeaturedBuildCard(String name, String info, String badge,
-                             Image art, boolean launching,
+                             ModLoaderType loader, boolean launching,
                              Runnable onPlay, Runnable onSettings,
                              Runnable onChoose) {
         getStyleClass().add("featured-card");
@@ -35,17 +35,15 @@ public final class FeaturedBuildCard extends StackPane {
         setPrefSize(620, 164);
         setMaxSize(660, 164);
 
-        Image icon = art;
         Node artNode;
-        if (icon != null && !icon.isError()) {
-            ImageView artView = new ImageView(icon);
-            artView.setFitWidth(60);
-            artView.setFitHeight(60);
-            artView.setPreserveRatio(true);
-            artView.setSmooth(true);
-            artNode = artView;
+        ImageView logo = LoaderArt.logo(loader, 42);
+        if (logo != null) {
+            artNode = logo;
         } else {
-            artNode = BuildCoverArt.avatar(name, name, 60, 12);
+            Label fallback = new Label(loader == null
+                    ? "?" : loader.displayName().substring(0, 1));
+            fallback.getStyleClass().add("loader-badge-text");
+            artNode = fallback;
         }
         StackPane artWrap = new StackPane(artNode);
         artWrap.getStyleClass().add("featured-art");

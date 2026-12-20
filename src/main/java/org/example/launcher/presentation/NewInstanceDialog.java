@@ -18,7 +18,6 @@ import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.effect.GaussianBlur;
-import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.image.WritableImage;
 import javafx.scene.SnapshotParameters;
@@ -42,6 +41,7 @@ import org.example.launcher.infrastructure.loaders.ModLoaderRegistry;
 import org.example.launcher.domain.model.ModLoaderType;
 import org.example.launcher.domain.model.VersionType;
 import org.example.launcher.i18n.Lang;
+import org.example.launcher.presentation.ui.LoaderArt;
 
 /**
  * РњРѕРґР°Р»СЊРЅС‹Р№ РґРёР°Р»РѕРі СЃРѕР·РґР°РЅРёСЏ РЅРѕРІРѕРіРѕ РёРіСЂРѕРІРѕРіРѕ РёРЅСЃС‚Р°РЅСЃР° вЂ” РѕРґРёРЅ РїСЂРѕСЃС‚РѕР№ СЌРєСЂР°РЅ,
@@ -392,24 +392,7 @@ public class NewInstanceDialog extends Stage {
 
     /** РРєРѕРЅРєР° Р·Р°РіСЂСѓР·С‡РёРєР° 16px РґР»СЏ С‡РёРїСЃР° (РѕС„РёС†РёР°Р»СЊРЅС‹Рµ PNG РёР· СЂРµСЃСѓСЂСЃРѕРІ). */
     private static javafx.scene.Node chipIcon(ModLoaderType type) {
-        String name = switch (type) {
-            case VANILLA -> "vanilla";
-            case FABRIC -> "fabric";
-            case FORGE -> "forge";
-            case NEOFORGE -> "neoforge";
-            case QUILT -> "quilt";
-            case MODRINTH -> "modrinth";
-        };
-        var url = NewInstanceDialog.class.getResource(
-                "/icons/loader/" + name + ".png");
-        if (url == null) {
-            return null;
-        }
-        ImageView icon = new ImageView(new Image(url.toExternalForm()));
-        icon.setFitWidth(16);
-        icon.setFitHeight(16);
-        icon.setPreserveRatio(true);
-        return icon;
+        return LoaderArt.logo(type, 16);
     }
 
     /** Р›РѕРєР°Р»РёР·РѕРІР°РЅРЅР°СЏ РїРѕРґРїРёСЃСЊ С‡РёРїР° С‚РёРїР° РІРµСЂСЃРёРё. */
